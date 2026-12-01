@@ -36,10 +36,13 @@
     <!-- ---------- LOGIN ---------- -->
     <section class="screen" id="screen-login" data-route="login" aria-labelledby="loginTitle">
       <div class="login-wrap">
-        <div class="login-badge" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="10" width="16" height="10" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+        <div class="login-badge login-badge--brand" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+            <path d="M12 3c2 0 3 1 4.5 1S19 3 20 4s1 3 0 5-2 3-2 6a4 4 0 0 1-8 0c0-3-1-4-2-6s-1-4 0-5 1.5-1 2-1S10 3 12 3Z"/>
+          </svg>
         </div>
-        <h2 id="loginTitle" data-i18n="screens.login.title">Akses Staf</h2>
+        <h2 id="loginTitle" data-i18n="auth.brandName">DentaFlow</h2>
+        <p class="login-tagline" data-i18n="home.tagline">Tempahan Mudah, Senyuman Indah</p>
         <p class="screen-sub" style="text-align:center" data-i18n="screens.login.sub">Akses lokal untuk ujian terkawal. Kunci staf disimpan pada pelayan lokal, bukan dalam pelayar.</p>
         <p class="tiny login-msg" id="loginMsg">MOD UJIAN LOKAL · data ujian tanpa nama sebenar</p>
         <button class="btn-primary btn-block" type="button" id="loginBtn" style="margin-top:12px" data-i18n="authentication.localEntry">Masuk sebagai staf</button>
@@ -59,7 +62,9 @@
           <button class="btn-primary btn-block" type="submit" id="loginSubmit" style="margin-top:12px" data-i18n="authentication.signIn">Log masuk</button>
           <p class="tiny field-msg" id="loginErr" role="alert"></p>
         </form>
-        <input id="keyInput" type="hidden" value="" /><a class="btn btn-primary btn-block" href="index.html" data-i18n="auth.patientEntry" style="margin-top:8px;text-decoration:none">Masuk sebagai pesakit</a>
+        <input id="keyInput" type="hidden" value="" />
+        <div class="login-split"><span data-i18n="auth.orPick">atau</span></div>
+        <a class="btn btn-primary btn-block" href="index.html" data-i18n="auth.patientEntry" style="margin-top:8px;text-decoration:none">Masuk sebagai pesakit</a>
       </div>
     </section>
 

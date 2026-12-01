@@ -53,7 +53,7 @@
   };
 
   const ROUTES = {
-    "login":               { id: "screen-login",         title: "Akses Staf",       eyebrow: "DentaFlow by TECHaAM" },
+    "login":            { id: "screen-login",      title: "DentaFlow",        eyebrow: "Tempahan Mudah, Senyuman Indah" },
     "dashboard":           { id: "screen-dashboard",     title: "Papan Staf",       eyebrow: "Hari operasi" },
     "appointments":        { id: "screen-appointments",  title: "Temujanji",        eyebrow: "Pengurusan" },
     "appointments/detail": { id: "screen-detail",        title: "Butiran",          eyebrow: "Temujanji" },

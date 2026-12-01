@@ -207,6 +207,8 @@
   },
   "auth": {
     "patientEntry": "Enter as patient",
-    "patientEntryHint": "Open the patient app"
+    "patientEntryHint": "Open the patient app",
+    "brandName": "DentaFlow",
+    "orPick": "or"
   }
 }

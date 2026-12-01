@@ -504,3 +504,9 @@ body.app-body {
 /* anchors used as buttons must centre their label like <button> does */
 a.btn, a.btn-block, a.btn-primary, a.btn-ghost{text-align:center;justify-content:center;display:inline-flex;align-items:center}
 a.btn-block{display:flex;width:100%}
+
+/* brand-first access screen */
+.login-badge--brand{background:linear-gradient(140deg,#5FE0D8,#0A9397);color:#fff}
+.login-tagline{margin:2px 0 0;text-align:center;font-size:.86rem;font-weight:600;color:var(--accent)}
+.login-split{display:flex;align-items:center;gap:10px;margin:14px 0 2px;color:var(--muted-foreground);font-size:.72rem}
+.login-split::before,.login-split::after{content:"";flex:1;height:1px;background:var(--border)}

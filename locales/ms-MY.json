@@ -207,6 +207,8 @@
   },
   "auth": {
     "patientEntry": "Masuk sebagai pesakit",
-    "patientEntryHint": "Buka app pesakit"
+    "patientEntryHint": "Buka app pesakit",
+    "brandName": "DentaFlow",
+    "orPick": "atau"
   }
 }
