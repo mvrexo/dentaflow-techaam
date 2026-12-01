@@ -268,12 +268,13 @@ class Store:
         conn = self.connect()
         try:
             q = str(q or "").strip()
+            sql = ("SELECT p.*, (SELECT COUNT(*) FROM appointments a WHERE a.patient_reference = p.patient_id) AS appointment_count "
+                   "FROM patients p")
             if q:
-                rows = conn.execute(
-                    "SELECT * FROM patients WHERE full_name LIKE ? OR patient_id LIKE ? ORDER BY full_name LIMIT 200",
-                    ("%" + q + "%", "%" + q.upper() + "%")).fetchall()
+                rows = conn.execute(sql + " WHERE p.full_name LIKE ? OR p.patient_id LIKE ? ORDER BY p.full_name LIMIT 200",
+                                    ("%" + q + "%", "%" + q.upper() + "%")).fetchall()
             else:
-                rows = conn.execute("SELECT * FROM patients ORDER BY full_name LIMIT 200").fetchall()
+                rows = conn.execute(sql + " ORDER BY p.full_name LIMIT 200").fetchall()
             out = []
             for r in rows:
                 phone = "".join(ch for ch in str(r["phone_number"] or "") if ch.isdigit())
@@ -282,6 +283,7 @@ class Store:
                     "ic_masked": r["identification_masked"] or "",
                     "phone_masked": ("*" * max(0, len(phone) - 4) + phone[-4:]) if phone else "",
                     "record_class": r["record_class"], "created_at": r["created_at"],
+                    "appointments": r["appointment_count"] if "appointment_count" in r.keys() else 0,
                 })
             return {"patients": out, "count": len(out)}
         finally:

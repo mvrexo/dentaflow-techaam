@@ -708,7 +708,7 @@
         el.className = "appt";
         el.innerHTML = '<span class="mid"><strong>' + esc(p.full_name || "(tanpa nama)") + "</strong>" +
           "<span>" + esc(p.patient_id) + " · " + esc(p.ic_masked) + "</span></span>" +
-          '<span class="right"><span class="chip chip--status chip--done">' + p.appointments + " temu</span></span>";
+          '<span class="right"><span class="chip chip--status chip--done">' + (p.appointments || 0) + " temu</span></span>";
         el.addEventListener("click", () => { state.patientId = p.patient_id; go("patients/profile"); });
         box.appendChild(el);
       });
