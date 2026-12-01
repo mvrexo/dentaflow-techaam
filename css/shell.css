@@ -500,3 +500,7 @@ body.app-body {
 .ai-hint::after{content:"";position:absolute;right:22px;bottom:-6px;width:10px;height:10px;background:inherit;
   border-right:1px solid var(--border);border-bottom:1px solid var(--border);transform:rotate(45deg)}
 @media (max-width:640px){.ai-hint{right:16px;bottom:calc(146px + env(safe-area-inset-bottom,0px))}}
+
+/* anchors used as buttons must centre their label like <button> does */
+a.btn, a.btn-block, a.btn-primary, a.btn-ghost{text-align:center;justify-content:center;display:inline-flex;align-items:center}
+a.btn-block{display:flex;width:100%}
