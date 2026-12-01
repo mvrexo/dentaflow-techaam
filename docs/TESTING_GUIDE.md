@@ -80,3 +80,25 @@ node scripts/i18n-check.js      # pariti terjemahan
 python db.py                    # kiraan stor
 python tools/testdata.py status # data ujian
 ```
+
+
+---
+
+## Satu pautan untuk semua (kemas kini 2026-12-01 14:19)
+
+**http://localhost:8789/**
+
+Pautan itu membuka skrin akses jenama DentaFlow dengan dua pilihan:
+
+| Tekan | Masuk ke | Apa boleh diuji |
+|---|---|---|
+| Masuk sebagai staf | `staff.html#/dashboard` (auto dalam mod DEVELOPMENT) | KPI hari ini, temujanji, kalendar, pesakit, doktor & waktu, cuti, kerusi, perkhidmatan, analitik, tetapan klinik, DentaFlowAI |
+| Masuk sebagai pesakit | `index.html#/home` | Tempahan 5 langkah, nota WhatsApp (demo), Temujanji Saya, Tetapan (bahasa + log keluar) |
+
+Aliran silang:
+
+1. Pesakit → Tetapan → **Log keluar** → kembali ke skrin akses → boleh masuk sebagai staf.
+2. Staf → Lagi → **Log keluar** → kembali ke skrin log masuk staf.
+3. Prod-sim (perlu kata laluan): http://localhost:8790/ — bukan sebahagian daripada pautan tunggal ini.
+
+Ujian automatik: `python tools/smoketest.py` (dev) dan `python tools/smoketest.py --prod` (produksi).

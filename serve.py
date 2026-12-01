@@ -1352,7 +1352,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     # ---------- static ----------
     def static(self, path):
         if path in ("", "/"):
-            path = "/index.html"
+            path = "/staff.html"      # one entry point: brand + "Masuk sebagai staf" / "Masuk sebagai pesakit"
         rel = path.lstrip("/")
         if rel.startswith(".") or "/." in rel:
             return self.send_body(404, "Not found", "text/plain; charset=utf-8")
