@@ -76,28 +76,6 @@
     });
   }
 
-  async function act(action, okMessage, extra) {
-    try {
-      const payload = Object.assign({
-        booking_reference: current.ref,
-        access_token: current.token,
-        action: action
-      }, extra || {});
-      const res = await DentalAPI.action(payload);
-      note(okMessage, "ok");
-      if (action === "RESCHEDULE" && res.data && res.data.new_booking_reference) {
-        current.ref = res.data.new_booking_reference;
-        // token changes on reschedule, so ask the user to look it up again
-        note("Dijadual semula ke " + new Date(res.data.start_at).toLocaleString("ms-MY", { timeZone: TZ }) + ". Sila simpan token baharu yang diberikan melalui pengesahan.", "ok");
-        await load(current.ref, current.token);
-        return;
-      }
-      await load(current.ref, current.token);
-    } catch (e) {
-      note(e.message + " (" + e.code + ")", "error");
-    }
-  }
-
   async function load(ref, token) {
     if (!ref || !token) { note("Rujukan dan token diperlukan.", "error"); return; }
     try {
@@ -111,14 +89,73 @@
     }
   }
 
-  $("lookupForm").addEventListener("submit", (e) => {
-    e.preventDefault();
-    load($("refInput").value.trim().toUpperCase(), $("tokenInput").value.trim());
-  });
+  /* ---------------- "Temujanji saya": no reference, no token ---------------- */
+  function card(d) {
+    const el = document.createElement("button");
+    el.type = "button";
+    el.className = "appt-item";
+    el.style.cssText = "text-align:left;padding:12px 14px;border-radius:16px;border:1px solid var(--line);" +
+      "background:#fff;font-family:var(--font);display:grid;gap:4px;cursor:pointer";
+    el.innerHTML =
+      '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center">' +
+        "<strong>" + (d.service_name || d.service_code || "Temujanji") + "</strong>" +
+        '<span class="chip chip--status ' +
+          (d.status === "CANCELLED" || d.status === "NO_SHOW" ? "chip--error" : "chip--confirmed") + '">' +
+          (STATUS_MS[d.status] || d.status) + "</span></div>" +
+      '<span class="small muted">' + when(d.start_at) + " · " + (d.dentist_name || "—") + "</span>" +
+      '<span class="tiny muted">' + (d.booking_reference || "") + "</span>";
+    el.addEventListener("click", () => show(d));
+    return el;
+  }
+
+  function show(d) {
+    current = { ref: d.booking_reference || "", token: "" };
+    render(d);
+    note("", "");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  async function listMine() {
+    const box = $("myList");
+    box.innerHTML = "";
+    try {
+      const res = await DentalAPI.myAppointments();
+      const rows = (res.data && res.data.appointments) || [];
+      if ($("myCount")) $("myCount").textContent = rows.length ? rows.length + " temujanji" : "";
+      if (!rows.length) {
+        box.innerHTML = '<p class="tiny muted" style="margin:0">Tiada temujanji pada peranti ini. ' +
+          'Tempahan yang dibuat pada pelayar lain tidak akan dipaparkan di sini.</p>';
+        return;
+      }
+      rows.forEach((d) => box.appendChild(card(d)));
+    } catch (e) {
+      box.innerHTML = '<p class="tiny" style="margin:0;color:var(--error)">Tidak dapat memuatkan temujanji (' +
+        (e.code || "ERROR") + ").</p>";
+    }
+  }
+
+  async function act(action, okMessage, extra) {
+    try {
+      const payload = Object.assign({
+        booking_reference: current.ref,
+        access_token: current.token,
+        action: action
+      }, extra || {});
+      const res = await DentalAPI.action(payload);
+      note(okMessage, "ok");
+      if (res.data && res.data.new_booking_reference) current.ref = res.data.new_booking_reference;
+      await listMine();
+      if (res.data) show(res.data.new_booking_reference ? Object.assign({}, res.data, { booking_reference: current.ref }) : res.data);
+    } catch (e) {
+      note(e.message + " (" + e.code + ")", "error");
+    }
+  }
 
   const ref = params.get("ref");
   const token = params.get("token");
-  if (ref) $("refInput").value = ref;
-  if (token) $("tokenInput").value = token;
-  if (ref && token) load(ref, token);
+  listMine();
+  if (ref && token) {
+    DentalAPI.getAppointment(ref, token).then((res) => { current = { ref, token }; render(res.data); })
+      .catch((e) => note(e.code === "FORBIDDEN" ? "Token tidak sah untuk tempahan ini." : e.message, "error"));
+  }
 })();

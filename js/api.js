@@ -114,6 +114,10 @@ const DentalAPI = (() => {
       // the gateway owns the transactional write; it injects the staff key when a staff session exists
       return localJson("appointments", { method: "POST", body: JSON.stringify(payload) });
     },
+    myAppointments() {
+      return localJson("my-appointments");
+    },
+
     getAppointment(reference, token) {
       const qs = new URLSearchParams({ reference, token });
       return request("/appointments?" + qs.toString());

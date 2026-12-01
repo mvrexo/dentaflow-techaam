@@ -377,7 +377,7 @@
   });
 
   function renderTicket(d) {
-    const link = "appointments.html?ref=" + encodeURIComponent(d.booking_reference) + "&token=" + encodeURIComponent(d.access_token);
+    const link = "appointments.html";   // the device cookie identifies the booking; no ref/token in the URL
     const view = $("viewAppt");
     if (view) view.setAttribute("href", link);
 

@@ -36,15 +36,14 @@
     <a class="btn btn-ghost" href="index.html" style="text-decoration:none;font-size:.78rem">Tempah baharu</a>
   </header>
 
-  <form class="card glass" id="lookupForm">
-    <div class="section-head" style="margin-bottom:12px"><h2>Semak temujanji</h2></div>
-    <div style="display:grid;gap:10px">
-      <input id="refInput" type="text" placeholder="Rujukan tempahan (DF-...)" style="padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:#fff;font-family:var(--font);font-size:.9rem;color:var(--ink)" />
-      <input id="tokenInput" type="password" placeholder="Token akses" style="padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:#fff;font-family:var(--font);font-size:.9rem;color:var(--ink)" />
-      <button class="btn-primary" type="submit">Semak</button>
+  <section class="card glass" id="myBox">
+    <div class="section-head" style="margin-bottom:10px">
+      <h2>Temujanji saya</h2>
+      <span class="tiny muted" id="myCount"></span>
     </div>
-    <p class="tiny muted" id="lookupNote" style="margin:10px 0 0">Token diberikan semasa tempahan dibuat. Jangan kongsi.</p>
-  </form>
+    <div id="myList" style="display:grid;gap:10px"></div>
+    <p class="tiny muted" id="lookupNote" style="margin:10px 0 0"></p>
+  </section>
 
   <div id="detailArea"></div>
 </div>

@@ -99,6 +99,11 @@ def main():
     slots = ((body.get("data") or {}).get("slots") or [])
     check("availability", st == 200 and len(slots) > 0, "%d slots" % len(slots))
 
+    st, body, sc = call("/local/my-appointments")
+    check("my-appointments (device scoped)", st == 200 and isinstance((body.get("data") or {}).get("appointments"), list),
+          "%d rows" % len((body.get("data") or {}).get("appointments") or []))
+    check("my-appointments issues a device cookie", "df_owner=" in (sc or ""), "cookie" if sc else "none")
+
     st, body, _ = call("/local/ai/status")
     check("ai status", st == 200 and (body.get("data") or {}).get("available") is True, st)
 

@@ -64,6 +64,7 @@ SCHEMA = [
         access_token TEXT NOT NULL,
         idempotency_key TEXT UNIQUE,
         record_class TEXT NOT NULL DEFAULT 'UNKNOWN',
+        owner_key TEXT,
         replaced_by TEXT,
         created_at TEXT NOT NULL,
         updated_at TEXT
@@ -154,6 +155,11 @@ class Store:
         try:
             for stmt in SCHEMA:
                 conn.execute(stmt)
+            cols = [r[1] for r in conn.execute("PRAGMA table_info(appointments)")]
+            if "owner_key" not in cols:                     # device-owned appointments (no ref/token needed)
+                conn.execute("ALTER TABLE appointments ADD COLUMN owner_key TEXT")
+            conn.execute("CREATE INDEX IF NOT EXISTS ix_appointments_owner ON appointments(owner_key, start_at)")
+            conn.commit()
         finally:
             conn.close()
 
@@ -345,7 +351,8 @@ class Store:
     def create_appointment(self, *, patient_reference, service_code, service_name, dentist_id, dentist_name,
                            resource_id, resource_name, start_at, end_at, reserved_start_at=None,
                            reserved_end_at=None, status="CONFIRMED", idempotency_key=None,
-                           patient_name=None, record_class="UNKNOWN", actor="patient", role="patient"):
+                           patient_name=None, record_class="UNKNOWN", owner_key=None,
+                           actor="patient", role="patient"):
         with _LOCK:
             conn = self._tx()
             try:
@@ -367,12 +374,12 @@ class Store:
                 conn.execute("""INSERT INTO appointments (appointment_id, booking_reference, patient_reference,
                     patient_name, service_code, service_name, dentist_id, dentist_name, resource_id, resource_name,
                     start_at, end_at, reserved_start_at, reserved_end_at, status, access_token,
-                    idempotency_key, record_class, created_at)
-                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                    idempotency_key, record_class, owner_key, created_at)
+                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                              (aid, ref, patient_reference, patient_name, service_code, service_name, dentist_id,
                               dentist_name, resource_id, resource_name, start_at, end_at,
                               reserved_start_at or start_at, reserved_end_at or end_at, status, token,
-                              idempotency_key, record_class, self.now()))
+                              idempotency_key, record_class, owner_key, self.now()))
                 if idempotency_key:
                     conn.execute("INSERT INTO idempotency (key, appointment_id, created_at) VALUES (?,?,?)",
                                  (idempotency_key, aid, self.now()))
@@ -475,6 +482,40 @@ class Store:
                 raise
             finally:
                 conn.close()
+
+    def list_by_owner(self, owner_key):
+        """Appointments belonging to this browser/device (cookie-scoped, never enumerable)."""
+        if not owner_key:
+            return []
+        conn = self.connect()
+        try:
+            rows = conn.execute(
+                "SELECT booking_reference, patient_reference, patient_name, service_code, service_name, "
+                "dentist_id, dentist_name, resource_id, resource_name, start_at, end_at, status, "
+                "record_class, owner_key FROM appointments WHERE owner_key = ? ORDER BY start_at DESC",
+                (owner_key,)).fetchall()
+        finally:
+            conn.close()
+        out = []
+        for r in rows:
+            d = dict(r)
+            try:
+                d0 = datetime.strptime(str(d["start_at"])[:19], "%Y-%m-%dT%H:%M:%S")
+                d1 = datetime.strptime(str(d["end_at"])[:19], "%Y-%m-%dT%H:%M:%S")
+                d["duration_minutes"] = int((d1 - d0).total_seconds() // 60)
+            except Exception:
+                d["duration_minutes"] = 0
+            out.append(d)
+        return out
+
+    def owner_of(self, booking_reference):
+        conn = self.connect()
+        try:
+            row = conn.execute("SELECT owner_key FROM appointments WHERE booking_reference = ?",
+                               (booking_reference,)).fetchone()
+        finally:
+            conn.close()
+        return row[0] if row else None
 
     def list_appointments(self, day=None, patient_reference=None):
         conn = self.connect()

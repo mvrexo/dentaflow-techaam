@@ -365,6 +365,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.ai_status()
         if path == "/local/ai/chat":
             return self.ai_chat()
+        if path == "/local/my-appointments":
+            return self.my_appointments()
 
         # ---- transactional store routes (WRITE_BACKEND=db) ----
         if WRITE_BACKEND == "db":
@@ -613,10 +615,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return None
         return sess
 
-    def _ok(self, data, status=200):
+    def _ok(self, data, status=200, cookie=None):
+        extra = [("Set-Cookie", cookie)] if cookie else None
         self.send_body(status, json.dumps({"success": True, "data": data, "error": None,
                                            "meta": {"timestamp": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
-                                                    "api_version": "dental.v1"}}))
+                                                    "api_version": "dental.v1"}}), extra=extra)
 
     def _fail(self, err, status=400):
         self.send_body(status, json.dumps({"success": False, "data": None,
@@ -1065,6 +1068,29 @@ class Handler(http.server.BaseHTTPRequestHandler):
             })
         return self._ok({"appointments": out, "count": len(out)})
 
+    OWNER_COOKIE = "df_owner"
+
+    def owner_cookie_value(self):
+        raw = self.headers.get("Cookie") or ""
+        for part in raw.split(";"):
+            k, _, v = part.strip().partition("=")
+            if k == self.OWNER_COOKIE and v:
+                return v
+        return ""
+
+    def ensure_owner(self):
+        """Return (owner_key, set_cookie_header_or_None). A device key, never a patient identifier."""
+        current = self.owner_cookie_value()
+        if current and len(current) >= 16:
+            return current, None
+        fresh = secrets.token_hex(16)
+        return fresh, "%s=%s; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly" % (self.OWNER_COOKIE, fresh)
+
+    def my_appointments(self):
+        owner, set_cookie = self.ensure_owner()
+        rows = store().list_by_owner(owner) if owner else []
+        return self._ok({"appointments": rows, "count": len(rows)}, cookie=set_cookie)
+
     _svc_cache = {"at": 0, "data": {}}
 
     def _service_catalogue(self):
@@ -1142,8 +1168,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         service_code = str(body.get("service_code") or "").upper()
         svc = self._service_info(service_code) or {}
 
+        owner, set_cookie = self.ensure_owner()
         try:
             data = store().create_appointment(
+                owner_key=owner,
                 patient_reference=patient_reference,
                 patient_name=patient_name,
                 service_code=service_code,
@@ -1156,27 +1184,32 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 reserved_start_at=body.get("reserved_start_at"), reserved_end_at=body.get("reserved_end_at"),
                 idempotency_key=body.get("idempotency_key"),
                 actor=actor, role=role)
-            return self._ok(data, 200 if data.get("idempotent_replay") else 201)
+            return self._ok(data, 200 if data.get("idempotent_replay") else 201, cookie=set_cookie)
         except Conflict as err:
             return self._fail(err, 409)
 
     def db_action(self):
-        sess = self._require_session()
-        if not sess:
-            return
         body = self.json_body()
         action = str(body.get("action") or "").upper()
         ref = str(body.get("booking_reference") or "")
+        _, sess = self.session()
+        owner, _ = self.ensure_owner()
+        patient_owner = action in ("CANCEL", "CONFIRM", "RESCHEDULE") and owner and store().owner_of(ref) == owner
+        if not sess and not patient_owner:
+            return self.send_body(401, json.dumps({"success": False, "error": {
+                "code": "UNAUTHORIZED", "message": "Sesi staf diperlukan untuk tindakan ini."}}))
+        actor = sess["username"] if sess else "pemilik-peranti"
+        role = sess["role"] if sess else "patient"
         try:
             if action == "RESCHEDULE":
                 data = store().reschedule(ref, str(body.get("start_at") or ""), str(body.get("end_at") or ""),
                                           dentist_id=body.get("dentist_id"), resource_id=body.get("resource_id"),
-                                          actor=sess["username"], role=sess["role"])
+                                          actor=actor, role=role)
                 return self._ok(data)
             if action in ("CANCEL", "CONFIRM", "CHECK_IN", "START", "COMPLETE", "NO_SHOW"):
                 mapping = {"CANCEL": "CANCELLED", "CONFIRM": "CONFIRMED", "CHECK_IN": "CHECKED_IN",
                            "START": "IN_PROGRESS", "COMPLETE": "COMPLETED", "NO_SHOW": "NO_SHOW"}
-                data = store().set_status(ref, mapping[action], actor=sess["username"], role=sess["role"])
+                data = store().set_status(ref, mapping[action], actor=actor, role=role)
                 return self._ok(data)
             if action == "CLASSIFY":
                 data = store().classify(ref, str(body.get("class") or "").upper(),
