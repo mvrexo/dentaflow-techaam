@@ -13,7 +13,8 @@
     "booking/datetime": { id: "screen-datetime", title: "Tarikh & masa",       eyebrow: "Langkah 3 daripada 5", step: 3 },
     "booking/details":  { id: "screen-details",  title: "Maklumat pesakit",    eyebrow: "Langkah 4 daripada 5", step: 4 },
     "booking/review":   { id: "screen-review",   title: "Semak tempahan",      eyebrow: "Langkah 5 daripada 5", step: 5 },
-    "booking/success":  { id: "screen-success",  title: "Tempahan berjaya",    eyebrow: "Selesai",              step: 6 }
+    "booking/success":  { id: "screen-success",  title: "Tempahan berjaya",    eyebrow: "Selesai",              step: 6 },
+    "settings":         { id: "screen-settings", title: "Tetapan",             eyebrow: "Akaun pesakit",        step: 0 }
   };
 
   const ORDER = Object.keys(ROUTES);
@@ -65,7 +66,8 @@
     document.querySelectorAll(".app-nav a[data-nav]").forEach((a) => {
       const isBooking = meta.step > 0;
       const active = (a.dataset.nav === "home" && route === "home") ||
-                     (a.dataset.nav === "booking" && isBooking);
+                     (a.dataset.nav === "booking" && isBooking) ||
+                     (a.dataset.nav === "settings" && route === "settings");
       if (active) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     });
@@ -244,4 +246,40 @@
 
   if (document.readyState === "complete") setTimeout(boot, 0);
   else window.addEventListener("load", () => setTimeout(boot, 0));
+})();
+
+/* ---------------- patient settings: language + log out ---------------- */
+(function initPatientSettings() {
+  const ms = document.getElementById("setLangMs");
+  const en = document.getElementById("setLangEn");
+  const out = document.getElementById("patientLogout");
+  if (!ms || !en || !out) return;
+
+  function paintLang() {
+    const cur = window.i18n ? i18n.getLocale() : "ms-MY";
+    [[ms, "ms-MY"], [en, "en"]].forEach(function (pair) {
+      const on = pair[1] === cur || (pair[1] === "ms-MY" && String(cur).indexOf("ms") === 0);
+      pair[0].classList.toggle("is-selected", on);
+      pair[0].setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
+  function setLang(code) {
+    if (!window.i18n) return;
+    const r = i18n.setLocale(code);
+    if (r && r.then) r.then(paintLang).catch(paintLang); else setTimeout(paintLang, 250);
+  }
+  ms.addEventListener("click", () => setLang("ms-MY"));
+  en.addEventListener("click", () => setLang("en"));
+  document.addEventListener("dentaflow:localechange", paintLang);
+  paintLang();
+
+  out.addEventListener("click", async function () {
+    out.disabled = true;
+    out.textContent = "…";
+    try {
+      await fetch("/local/patient-logout", { method: "POST", credentials: "same-origin" });
+    } catch (e) { /* offline: still send the patient home */ }
+    // hard navigate: a reload would restore the previous hash and leave the patient on Settings
+    window.location.replace("index.html#/home");
+  });
 })();

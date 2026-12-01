@@ -106,11 +106,6 @@
           <span class="home-link-body"><strong>Temujanji saya</strong><span>Semak, jadual semula atau batal</span></span>
           <span class="home-link-arrow" aria-hidden="true">›</span>
         </a>
-        <a class="home-link glass" href="staff.html">
-          <span class="home-link-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg></span>
-          <span class="home-link-body"><strong>Papan Staf</strong><span>Jadual harian dan pengurusan</span></span>
-          <span class="home-link-arrow" aria-hidden="true">›</span>
-        </a>
       </section>
 
       <p class="tiny muted foot-note">DentaFlow by TECHaAM · admin temujanji sahaja, bukan diagnosis atau nasihat pergigian.</p>
@@ -236,6 +231,27 @@
         </div>
       </div>
     </section>
+
+    <!-- ---------- SETTINGS ---------- -->
+    <section class="screen" id="screen-settings" data-route="settings" aria-labelledby="setTitle" hidden>
+      <div class="screen-head"><h2 id="setTitle" data-i18n="settings.title">Tetapan</h2></div>
+      <p class="screen-sub" data-i18n="settings.accountSub">Akaun pesakit pada peranti ini.</p>
+
+      <div class="card glass" style="padding:14px 16px;margin-bottom:12px">
+        <div class="eyebrow" data-i18n="settings.language">Bahasa aplikasi</div>
+        <p class="tiny muted" style="margin:4px 0 10px" data-i18n="settings.languageDescription">Pilih bahasa pilihan anda</p>
+        <div style="display:flex;gap:8px">
+          <button class="chip" type="button" id="setLangMs" data-lang="ms-MY">Bahasa Melayu</button>
+          <button class="chip" type="button" id="setLangEn" data-lang="en">English</button>
+        </div>
+      </div>
+
+      <div class="card glass" style="padding:14px 16px">
+        <div class="eyebrow" data-i18n="settings.session">Sesi</div>
+        <p class="tiny muted" style="margin:4px 0 10px" data-i18n="settings.logoutHint">Log keluar memadam senarai temujanji pada peranti ini.</p>
+        <button class="btn btn-primary btn-block" type="button" id="patientLogout" data-i18n="settings.logout">Log keluar</button>
+      </div>
+    </section>
   </main>
 
 
@@ -260,9 +276,9 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h10a2 2 0 0 1 2 2v16l-7-4-7 4V5a2 2 0 0 1 2-2Z"/></svg>
       Temujanji
     </a>
-    <a href="staff.html">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="3.4"/><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6"/></svg>
-      Staf
+    <a href="#/settings" data-nav="settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.6-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.6V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.6 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
+      <span data-i18n="settings.tab">Tetapan</span>
     </a>
   </nav>
 </div>

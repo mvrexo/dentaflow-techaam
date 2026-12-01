@@ -65,7 +65,13 @@
     "close": "Waktu tutup",
     "slotIncrement": "Selang slot (minit)",
     "maxAdvance": "Had tempahan awal (hari)",
-    "save": "Simpan tetapan"
+    "save": "Simpan tetapan",
+    "tab": "Tetapan",
+    "accountSub": "Akaun pesakit pada peranti ini.",
+    "session": "Sesi",
+    "logoutHint": "Log keluar memadam senarai temujanji pada peranti ini.",
+    "logout": "Log keluar",
+    "loggedOut": "Anda telah log keluar."
   },
   "home": {
     "tagline": "Tempahan Mudah, Senyuman Indah",

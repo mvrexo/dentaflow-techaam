@@ -57,7 +57,7 @@
   "settings": {
     "title": "Settings",
     "preferences": "Application Preferences",
-    "language": "Application language",
+    "language": "App language",
     "languageDescription": "Choose your preferred language",
     "languageSaved": "Language preference saved.",
     "operatingHours": "Operating hours & booking",
@@ -65,7 +65,13 @@
     "close": "Closing time",
     "slotIncrement": "Slot interval (minutes)",
     "maxAdvance": "Advance booking limit (days)",
-    "save": "Save settings"
+    "save": "Save settings",
+    "tab": "Settings",
+    "accountSub": "Patient account on this device.",
+    "session": "Session",
+    "logoutHint": "Logging out clears the appointment list on this device.",
+    "logout": "Log out",
+    "loggedOut": "You have been logged out."
   },
   "home": {
     "tagline": "Easy Booking, Beautiful Smiles",

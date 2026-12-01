@@ -367,6 +367,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.ai_chat()
         if path == "/local/my-appointments":
             return self.my_appointments()
+        if path == "/local/patient-logout":
+            return self.patient_logout()
 
         # ---- transactional store routes (WRITE_BACKEND=db) ----
         if WRITE_BACKEND == "db":
@@ -1085,6 +1087,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return current, None
         fresh = secrets.token_hex(16)
         return fresh, "%s=%s; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly" % (self.OWNER_COOKIE, fresh)
+
+    def patient_logout(self):
+        """Patient sign-out: forget the device key. Records stay; the list simply stops showing them."""
+        cookie = "%s=; Path=/; Max-Age=0; SameSite=Lax; HttpOnly" % self.OWNER_COOKIE
+        return self._ok({"logged_out": True}, cookie=cookie)
 
     def my_appointments(self):
         owner, set_cookie = self.ensure_owner()
