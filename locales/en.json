@@ -201,6 +201,8 @@
       "today": "How many appointments are scheduled today?",
       "dentists": "Check dentist schedules.",
       "cancellations": "Summarize this week's cancellations."
-    }
+    },
+    "fabLabel": "Ask DentaFlowAI",
+    "hint": "Need help? Ask me."
   }
 }

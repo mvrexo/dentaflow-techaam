@@ -201,6 +201,8 @@
       "today": "Berapa janji temu hari ini?",
       "dentists": "Semak jadual doktor gigi.",
       "cancellations": "Ringkaskan pembatalan minggu ini."
-    }
+    },
+    "fabLabel": "Tanya DentaFlowAI",
+    "hint": "Perlu bantuan? Tanya saya."
   }
 }

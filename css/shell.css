@@ -485,3 +485,11 @@ body.app-body {
 .ai-compose input{flex:1;padding:10px 12px;border-radius:12px;border:1px solid var(--border);background:transparent;color:inherit;font:inherit}
 .ai-note{padding:0 14px calc(10px + env(safe-area-inset-bottom,0px));margin:0}
 @media (prefers-reduced-motion:reduce){.ai-sheet,.ai-fab{transition:none}}
+
+.ai-fab-label{font-size:.86rem;letter-spacing:.01em}
+.ai-hint{position:fixed;right:calc(50% - 230px + 16px);bottom:calc(136px + env(safe-area-inset-bottom,0px));z-index:69;
+  max-width:230px;padding:9px 12px;border-radius:14px;background:var(--card);border:1px solid var(--border);
+  box-shadow:0 8px 24px rgba(20,60,60,.18);font-size:.8rem;color:var(--muted-foreground);cursor:pointer}
+.ai-hint::after{content:"";position:absolute;right:22px;bottom:-6px;width:10px;height:10px;background:inherit;
+  border-right:1px solid var(--border);border-bottom:1px solid var(--border);transform:rotate(45deg)}
+@media (max-width:640px){.ai-hint{right:16px;bottom:calc(136px + env(safe-area-inset-bottom,0px))}}

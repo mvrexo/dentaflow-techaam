@@ -81,7 +81,7 @@
     b.setAttribute("aria-label", t("ai.title", "DentaFlowAI"));
     b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">' +
       '<path d="M12 3c2 0 3 1 4.5 1S19 3 20 4s1 3 0 5-2 3-2 6a4 4 0 0 1-8 0c0-3-1-4-2-6s-1-4 0-5 1.5-1 2-1S10 3 12 3Z"/></svg>' +
-      '<span class="ai-fab-label">AI</span>';
+      '<span class="ai-fab-label">' + esc(t("ai.fabLabel", "Tanya DentaFlowAI")) + '</span>';
     b.addEventListener("click", open);
     document.body.appendChild(b);
   }
@@ -185,21 +185,53 @@
     state.open = false;
   }
 
+  function syncFab() {
+    var f = document.getElementById("aiFab");
+    if (!f || !window.i18n) return;
+    f.setAttribute("aria-label", i18n.t("ai.title"));
+    var label = f.querySelector(".ai-fab-label");
+    if (label) label.textContent = i18n.t("ai.fabLabel");
+    var hint = document.getElementById("aiHint");
+    if (hint) hint.textContent = i18n.t("ai.hint");
+  }
+
+  function hint() {
+    // shown once per browser; disappears on click, on open, or after 7 seconds
+    try {
+      if (localStorage.getItem("dentaflow.aiHintSeen") === "1") return;
+    } catch (e) { return; }
+    var h = document.createElement("div");
+    h.id = "aiHint";
+    h.className = "ai-hint";
+    h.setAttribute("role", "status");
+    h.textContent = t("ai.hint", "Perlu bantuan? Tanya saya.");
+    document.body.appendChild(h);
+    var dismiss = function () {
+      try { localStorage.setItem("dentaflow.aiHintSeen", "1"); } catch (e) {}
+      if (h.parentNode) h.parentNode.removeChild(h);
+    };
+    h.addEventListener("click", dismiss);
+    setTimeout(dismiss, 7000);
+  }
+
   function boot() {
     fab();
-    // the fab is created before the dictionary resolves, so set its label once i18n is ready
+    // the fab is created before the dictionary resolves, so label it once i18n is ready
     if (window.i18n) {
-      i18n.init().then(function () {
-        var f = document.getElementById("aiFab");
-        if (f) f.setAttribute("aria-label", i18n.t("ai.title"));
-      }).catch(function () {});
+      i18n.init().then(function () { syncFab(); hint(); }).catch(function () {});
     }
     document.addEventListener("dentaflow:localechange", function () {
       var panel = document.getElementById("aiPanel");
       if (panel && window.i18n) window.i18n.applyTranslations(panel);
       chips();
-      var f = document.getElementById("aiFab");
-      if (f) f.setAttribute("aria-label", t("ai.title", "DentaFlowAI"));
+      syncFab();
+      // the new dictionary may still be loading when the event fires, so refresh once it settles
+      setTimeout(function () {
+        var p2 = document.getElementById("aiPanel");
+        if (p2 && window.i18n) window.i18n.applyTranslations(p2);
+        syncFab();
+        chips();
+      }, 450);
     });
   }
 
