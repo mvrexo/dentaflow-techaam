@@ -498,6 +498,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if self.command in ("POST", "DELETE") and not self.csrf_ok(sess):
             return self.csrf_fail(sess)
 
+        if path == "/local/staff/analytics" and WRITE_BACKEND == "db":
+            return self.db_analytics(parsed.query)
         if path == "/local/staff/patients" and WRITE_BACKEND == "db":
             return self.db_patients(parsed.query)
         if path == "/local/staff/patients/profile" and WRITE_BACKEND == "db":
@@ -645,6 +647,63 @@ class Handler(http.server.BaseHTTPRequestHandler):
         data["removed_by_store"] = len(slots) - len(keep)
         payload["data"] = data
         return self.send_body(200, json.dumps(payload))
+
+    def db_analytics(self, query):
+        """Same response shape as DENTAL_05 so the existing screen renders unchanged,
+        but computed from the transactional store (the records the app actually writes)."""
+        sess = self._require_session()
+        if not sess:
+            return
+        qs = urllib.parse.parse_qs(query)
+        date_from = (qs.get("date_from") or [""])[0]
+        date_to = (qs.get("date_to") or [""])[0] or date_from
+        want_class = (qs.get("class") or ["ALL"])[0].upper()
+
+        rows = store().list_appointments()
+        def cls_of(r):
+            v = str(r.get("record_class") or "").upper()
+            return v if v in ("TEST", "OPERATIONAL") else "UNKNOWN"
+        in_range = []
+        for r in rows:
+            day = str(r["start_at"])[:10]
+            if date_from and (day < date_from or day > date_to):
+                continue
+            in_range.append(r)
+        by_class = {"TEST": 0, "OPERATIONAL": 0, "UNKNOWN": 0}
+        for r in in_range:
+            by_class[cls_of(r)] += 1
+        scoped = in_range if want_class not in ("TEST", "OPERATIONAL", "UNKNOWN") else [r for r in in_range if cls_of(r) == want_class]
+
+        counts = {"CONFIRMED": 0, "PENDING_CONFIRMATION": 0, "CHECKED_IN": 0,
+                  "IN_PROGRESS": 0, "COMPLETED": 0, "CANCELLED": 0, "NO_SHOW": 0}
+        by_service, by_dentist, by_hour = {}, {}, {}
+        for r in scoped:
+            st = str(r["status"])
+            if st in counts:
+                counts[st] += 1
+            by_service[r["service_name"] or r["service_code"]] = by_service.get(r["service_name"] or r["service_code"], 0) + 1
+            if r["dentist_name"]:
+                by_dentist[r["dentist_name"]] = by_dentist.get(r["dentist_name"], 0) + 1
+            hh = str(r["start_at"])[11:13]
+            by_hour[hh + ":00"] = by_hour.get(hh + ":00", 0) + 1
+
+        denom = counts["COMPLETED"] + counts["NO_SHOW"]
+        return self._ok({
+            "range": {"date_from": date_from, "date_to": date_to},
+            "source": "transactional-store",
+            "classification": {"filter": want_class if want_class in by_class else "ALL",
+                               "by_class": by_class,
+                               "unknown_rule": "records without record_class are UNKNOWN by default"},
+            "totals": {"total": len(scoped), "confirmed": counts["CONFIRMED"],
+                       "pending": counts["PENDING_CONFIRMATION"], "checked_in": counts["CHECKED_IN"],
+                       "in_progress": counts["IN_PROGRESS"], "completed": counts["COMPLETED"],
+                       "cancelled": counts["CANCELLED"], "no_show": counts["NO_SHOW"]},
+            "no_show_rate_percent": round((counts["NO_SHOW"] / denom) * 1000) / 10 if denom else None,
+            "no_show_denominator": "completed + no_show",
+            "by_service": [{"name": k, "count": v} for k, v in sorted(by_service.items(), key=lambda x: -x[1])],
+            "by_dentist": [{"name": k, "count": v} for k, v in sorted(by_dentist.items(), key=lambda x: -x[1])],
+            "by_hour": [{"hour": k, "count": by_hour[k]} for k in sorted(by_hour)],
+        })
 
     def db_patients(self, query):
         sess = self._require_session()
