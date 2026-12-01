@@ -1,4 +1,4 @@
-/* DentaFlow AI — floating assistant (patient + staff), bilingual, read-only.
+/* DentaFlowAI — floating assistant (patient + staff), bilingual, read-only.
  *
  * Everything factual comes from the gateway (/local/ai/chat), which reads the transactional store
  * and the catalogue server-side. This file never invents data and never sends identifiers.
@@ -34,7 +34,7 @@
     wrap.id = "aiPanel";
     wrap.setAttribute("role", "dialog");
     wrap.setAttribute("aria-modal", "true");
-    wrap.setAttribute("aria-label", "DentaFlow AI");
+    wrap.setAttribute("aria-label", "DentaFlowAI");
     wrap.hidden = true;
     wrap.innerHTML =
       '<div class="ai-backdrop" data-ai-close></div>' +
@@ -44,7 +44,7 @@
       '      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">' +
       '        <path d="M12 3c2 0 3 1 4.5 1S19 3 20 4s1 3 0 5-2 3-2 6a4 4 0 0 1-8 0c0-3-1-4-2-6s-1-4 0-5 1.5-1 2-1S10 3 12 3Z"/></svg>' +
       '    </div>' +
-      '    <div class="ai-titles"><strong data-i18n="ai.title">DentaFlow AI</strong>' +
+      '    <div class="ai-titles"><strong data-i18n="ai.title">DentaFlowAI</strong>' +
       '      <span class="tiny muted" data-i18n="ai.subtitle">Pembantu Pergigian Pintar</span></div>' +
       '    <button class="ai-x" type="button" data-ai-close aria-label="' + esc(t("common.close", "Tutup")) + '">×</button>' +
       '  </header>' +
@@ -52,7 +52,7 @@
       '  <div class="ai-suggest" id="aiSuggest"></div>' +
       '  <form class="ai-compose" id="aiForm">' +
       '    <input id="aiInput" type="text" maxlength="600" autocomplete="off" ' +
-      '      data-i18n-placeholder="ai.placeholder" placeholder="Tanya DentaFlow AI..." aria-label="DentaFlow AI" />' +
+      '      data-i18n-placeholder="ai.placeholder" placeholder="Tanya DentaFlowAI..." aria-label="DentaFlowAI" />' +
       '    <button class="btn-primary" type="submit" id="aiSend" data-i18n="ai.send">Hantar</button>' +
       '  </form>' +
       '  <p class="tiny muted ai-note" data-i18n="ai.disclaimer">Pembantu AI bukan pengganti nasihat doktor gigi.</p>' +
@@ -78,7 +78,7 @@
     b.id = "aiFab";
     b.type = "button";
     b.className = "ai-fab";
-    b.setAttribute("aria-label", t("ai.title", "DentaFlow AI"));
+    b.setAttribute("aria-label", t("ai.title", "DentaFlowAI"));
     b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">' +
       '<path d="M12 3c2 0 3 1 4.5 1S19 3 20 4s1 3 0 5-2 3-2 6a4 4 0 0 1-8 0c0-3-1-4-2-6s-1-4 0-5 1.5-1 2-1S10 3 12 3Z"/></svg>' +
       '<span class="ai-fab-label">AI</span>';
@@ -187,12 +187,19 @@
 
   function boot() {
     fab();
+    // the fab is created before the dictionary resolves, so set its label once i18n is ready
+    if (window.i18n) {
+      i18n.init().then(function () {
+        var f = document.getElementById("aiFab");
+        if (f) f.setAttribute("aria-label", i18n.t("ai.title"));
+      }).catch(function () {});
+    }
     document.addEventListener("dentaflow:localechange", function () {
       var panel = document.getElementById("aiPanel");
       if (panel && window.i18n) window.i18n.applyTranslations(panel);
       chips();
       var f = document.getElementById("aiFab");
-      if (f) f.setAttribute("aria-label", t("ai.title", "DentaFlow AI"));
+      if (f) f.setAttribute("aria-label", t("ai.title", "DentaFlowAI"));
     });
   }
 

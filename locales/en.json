@@ -183,10 +183,10 @@
     "shortestUnit": "min"
   },
   "ai": {
-    "title": "DentaFlow AI",
+    "title": "DentaFlowAI",
     "subtitle": "Intelligent Dental Assistant",
     "welcome": "What can I help you with?",
-    "placeholder": "Ask DentaFlow AI...",
+    "placeholder": "Ask DentaFlowAI...",
     "send": "Send",
     "newChat": "New conversation",
     "thinking": "Getting the information...",

@@ -359,7 +359,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if path == "/local/session":
             return self.session_route()
 
-        # ---- DentaFlow AI (read-only, permissions enforced server-side) ----
+        # ---- DentaFlowAI (read-only, permissions enforced server-side) ----
         if path == "/local/ai/status":
             return self.ai_status()
         if path == "/local/ai/chat":
@@ -685,7 +685,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         payload["data"] = data
         return self.send_body(200, json.dumps(payload))
 
-    # ---------- DentaFlow AI (read-only tools, server-side permissions) ----------
+    # ---------- DentaFlowAI (read-only tools, server-side permissions) ----------
     def ai_status(self):
         _, sess = self.session()
         return self._ok({

@@ -183,10 +183,10 @@
     "shortestUnit": "minit"
   },
   "ai": {
-    "title": "DentaFlow AI",
+    "title": "DentaFlowAI",
     "subtitle": "Pembantu Pergigian Pintar",
     "welcome": "Apa yang boleh saya bantu?",
-    "placeholder": "Tanya DentaFlow AI...",
+    "placeholder": "Tanya DentaFlowAI...",
     "send": "Hantar",
     "newChat": "Perbualan Baharu",
     "thinking": "Sedang mendapatkan maklumat...",
