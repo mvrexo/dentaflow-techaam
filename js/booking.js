@@ -366,7 +366,10 @@
         await refreshAvailability();
         window.Nav && window.Nav.go("booking/datetime", { dir: "back" });
       } else {
-        state.error = e.message + " (" + e.code + ")";
+        // patient-facing codes: show the sentence, not the machine code
+        const friendly = ["IDENTIFICATION_IN_USE", "REGISTRATION_REFUSED", "SLOT_TAKEN",
+                          "CHAIR_UNAVAILABLE", "OUTSIDE_OPENING_HOURS", "VALIDATION_ERROR"];
+        state.error = friendly.indexOf(e.code) !== -1 ? e.message : e.message + " (" + e.code + ")";
         setNote(state.error, "error");
       }
     } finally {
@@ -413,6 +416,9 @@
         '<div class="mini-row"><span>' + tr("bookingScreens.duration", "Tempoh") + '</span><strong>' + tr("booking.minutes", (d.duration_minutes || "—") + " minit", { count: d.duration_minutes || 0 }) + "</strong></div>" +
       "</div>";
     waNote(d);
+    // the review screen's note can still hold an earlier error; replace it on success
+    setNote(tr("booking.saved", "Tempahan disimpan · rujukan " + (d.booking_reference || ""),
+               { ref: d.booking_reference }), "ok");
   }
 
   window.TechaamBooking.canProceed = checkForm;

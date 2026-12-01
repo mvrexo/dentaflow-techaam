@@ -255,10 +255,24 @@ class Store:
             conn = self._tx()
             try:
                 existing = conn.execute(
-                    "SELECT patient_id, full_name FROM patients WHERE identification_lookup=?", (look,)).fetchone()
+                    "SELECT patient_id, full_name, identification_masked FROM patients WHERE identification_lookup=?",
+                    (look,)).fetchone()
                 if existing:
                     # never reveal an existing identity on the public path
-                    raise Conflict("REGISTRATION_REFUSED", "Pendaftaran tidak dapat diproses.")
+                    same = " ".join(str(existing[1]).lower().split()) == " ".join(str(name).lower().split())
+                    if not same:
+                        # do not reveal whose record it is on a public endpoint
+                        raise Conflict("IDENTIFICATION_IN_USE",
+                                       "Nombor pengenalan ini sudah didaftarkan dengan nama lain. "
+                                       "Sila gunakan kad pengenalan anda sendiri atau hubungi klinik.")
+                    pid, stored_name, stored_masked = existing[0], existing[1], existing[2]
+                    if phone_number:
+                        conn.execute("UPDATE patients SET phone_number=? WHERE patient_id=?",
+                                     (phone_number, pid))
+                        conn.commit()
+                    return {"patient_id": pid, "full_name": stored_name,
+                            "identification_masked": stored_masked or identification_masked,
+                            "phone_number": phone_number or "", "existing": True}
                 pid = "PT-" + self.rnd(8).upper()
                 conn.execute("""INSERT INTO patients (patient_id, full_name, identification_lookup,
                                 identification_masked, phone_number, record_class, created_at)

@@ -730,9 +730,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             data = store().register_patient(
                 body.get("full_name"), digits, masked, str(body.get("phone_number") or "").strip())
             AuditLog("patient", "public", "patient.register", data["patient_id"])
-            return self._ok(data, 201)
+            return self._ok(data, 200 if data.get("existing") else 201)
         except Conflict as err:
-            return self._fail(err, 409 if err.code == "REGISTRATION_REFUSED" else 400)
+            return self._fail(err, 409 if err.code in ("REGISTRATION_REFUSED", "IDENTIFICATION_IN_USE") else 400)
 
     def db_availability(self, query):
         """n8n computes the window (clinic hours, dentist hours, breaks, service duration);
