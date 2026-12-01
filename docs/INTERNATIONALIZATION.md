@@ -131,3 +131,23 @@ Verified in the browser: service card `Konsultasi 20 minit · Umum Pilih →` be
 booking selection preserved and hash unchanged during the switch.
 
 Keys: 153 per locale. Remaining hard-coded strings: `js/staff-app.js` (~155), `js/app.js` (~20).
+
+
+---
+
+# LANGUAGE SELECTOR PLACEMENT (owner request)
+
+The selector now lives **only** in staff **Lagi → Tetapan** (single `[data-lang-switch]` container).
+Removed from the staff login page and from the patient home header.
+
+| Page | Selector |
+|---|---|
+| staff.html → login | none (0 chips) |
+| staff.html → Settings | 2 chips (Bahasa Melayu / English) |
+| index.html (patient) | none (0 chips) |
+
+Verified: switching inside Settings updates the whole app immediately ("Tetapan" → "Settings",
+"Pilihan bahasa telah disimpan." → "Language preference saved.") and persists in `localStorage`.
+
+Consequence: the patient application has no in-page switcher; it follows the locale stored in that
+browser (set from the staff Settings screen, or default `ms-MY`).
