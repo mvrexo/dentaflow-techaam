@@ -149,13 +149,13 @@
           bubble("bot", t("ai.unavailable", "Pembantu AI tidak tersedia buat masa ini."));
           return;
         }
-        bubble("bot", d.message || t("ai.unavailable", "Pembantu AI tidak tersedia buat masa ini."), d);
-        if (d.structured && d.structured.type === "summary" && d.structured.data && d.structured.data.by_status) {
-          var st = d.structured.data.by_status;
+        var el = bubble("bot", d.message || t("ai.unavailable", "Pembantu AI tidak tersedia buat masa ini."), d);
+        var st = d.structured && d.structured.data && d.structured.data.by_status;
+        if (st && Object.keys(st).length) {
           var card = document.createElement("div");
           card.className = "ai-card";
-          card.textContent = Object.keys(st).map(function (k) { return k + ": " + st[k]; }).join(" · ");
-          document.getElementById("aiLog").appendChild(card);
+          card.textContent = Object.keys(st).map(function (k) { return k.replace(/_/g, " ") + ": " + st[k]; }).join("  ·  ");
+          el.appendChild(card);
         }
       })
       .catch(function () {

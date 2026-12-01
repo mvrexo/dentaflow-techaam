@@ -37,6 +37,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import datetime
 
 from db import Store, Conflict
 
@@ -375,6 +376,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.db_create_appointment()
             if path == "/local/action":
                 return self.db_action()
+            if path == "/local/staff/dashboard":
+                return self.db_dashboard(parsed.query)
             if path == "/local/staff/appointments":
                 return self.db_list_appointments(parsed.query)
             if path == "/local/staff/analytics":
@@ -982,6 +985,63 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 "code": "VALIDATION_ERROR", "message": "Tindakan tidak disokong."}}))
         except Conflict as err:
             return self._fail(err, 404 if err.code == "NOT_FOUND" else 409)
+
+    def db_dashboard(self, query):
+        """Store-backed equivalent of /staff/dashboard (the n8n path returns nothing in db mode)."""
+        sess = self._require_session()
+        if not sess:
+            return
+        qs = urllib.parse.parse_qs(query)
+        day = (qs.get("date") or [""])[0] or time.strftime("%Y-%m-%d")
+        rows = [r for r in store().list_appointments() if str(r["start_at"])[:10] == day]
+        rows.sort(key=lambda r: str(r["start_at"]))
+
+        counts = {"total": len(rows), "confirmed": 0, "checked_in": 0, "in_progress": 0,
+                  "completed": 0, "cancelled": 0, "no_show": 0, "pending_confirmation": 0}
+        key = {"CONFIRMED": "confirmed", "CHECKED_IN": "checked_in", "IN_PROGRESS": "in_progress",
+               "COMPLETED": "completed", "CANCELLED": "cancelled", "NO_SHOW": "no_show",
+               "PENDING_CONFIRMATION": "pending_confirmation"}
+        booked = 0
+        chairs = set()
+        live = {"PENDING_CONFIRMATION", "CONFIRMED", "CHECKED_IN", "IN_PROGRESS", "COMPLETED"}
+        for r in rows:
+            k = key.get(r["status"])
+            if k:
+                counts[k] += 1
+            try:
+                t0 = datetime.datetime.strptime(str(r["start_at"])[:19], "%Y-%m-%dT%H:%M:%S")
+                t1 = datetime.datetime.strptime(str(r["end_at"])[:19], "%Y-%m-%dT%H:%M:%S")
+                mins = max(0, int((t1 - t0).total_seconds() // 60))
+            except Exception:
+                mins = 0
+            if r["status"] in live:
+                booked += mins
+                if r["resource_id"]:
+                    chairs.add(r["resource_id"])
+
+        chairs_active = len(chairs)
+        if not chairs_active:                      # nothing booked yet: report the configured chairs
+            try:
+                req = urllib.request.Request(UPSTREAM + "/staff/catalogue?resource=chairs",
+                                             headers={"X-TECHAAM-KEY": staff_key()})
+                with urllib.request.urlopen(req, timeout=15) as r:
+                    cat = json.loads(r.read())
+                chairs_active = len([c for c in ((cat.get("data") or {}).get("chairs") or [])
+                                     if str(c.get("active")) in ("True", "true", "1")])
+            except Exception:
+                chairs_active = 0
+        capacity = chairs_active * 480          # 09:00-17:00
+        util = round(booked * 100.0 / capacity) if capacity else None
+
+        out = [{"booking_reference": r["booking_reference"], "patient_reference": r["patient_reference"],
+                "patient_name": r["patient_name"], "service_name": r["service_name"],
+                "dentist_name": r["dentist_name"], "dentist_id": r["dentist_id"],
+                "resource_name": r["resource_name"], "resource_id": r["resource_id"],
+                "start_at": r["start_at"], "end_at": r["end_at"], "status": r["status"],
+                "record_class": r["record_class"]} for r in rows]
+        return self._ok({"date": day, "counts": counts, "appointments": out,
+                         "booked_minutes": booked, "chairs_active": chairs_active,
+                         "utilisation_percent": util, "source": "transactional-store"})
 
     def db_list_appointments(self, query):
         sess = self._require_session()
