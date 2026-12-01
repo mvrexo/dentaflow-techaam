@@ -48,3 +48,10 @@ DENTAL_02_Availability — modified twice today (midnight minutes, block scope) 
 ## Exact next action
 
 Analytics → store (last shared read), then PostgreSQL provisioning and a Vercel preview deployment.
+
+
+## i18n — 2026-12-01 10:58
+
+Engine + 91-key dictionaries (ms-MY/en), language selector on staff login, staff Settings and patient home.
+Login, Settings and patient home are fully translated; the remaining screens still hold Malay literals.
+Validator passes (`node scripts/i18n-check.js`). Local commit made; not pushed.

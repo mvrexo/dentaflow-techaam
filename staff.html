@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ms">
+<html lang="ms-MY">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -41,22 +41,23 @@
         </div>
         <h2 id="loginTitle">Akses Staf</h2>
         <p class="screen-sub" style="text-align:center">Akses lokal untuk ujian terkawal. Kunci staf disimpan pada pelayan lokal, bukan dalam pelayar.</p>
+        <div class="filters" data-lang-switch style="justify-content:center;margin:10px 0 4px"></div>
         <p class="tiny login-msg" id="loginMsg">MOD UJIAN LOKAL · data ujian tanpa nama sebenar</p>
-        <button class="btn-primary btn-block" type="button" id="loginBtn" style="margin-top:12px">Masuk sebagai staf</button>
+        <button class="btn-primary btn-block" type="button" id="loginBtn" style="margin-top:12px" data-i18n="authentication.localEntry">Masuk sebagai staf</button>
 
         <form id="loginForm" hidden style="margin-top:12px;text-align:left" autocomplete="on">
           <div class="field">
-            <label class="tiny muted" for="loginUser">Nama pengguna</label>
+            <label class="tiny muted" for="loginUser" data-i18n="authentication.username">Nama pengguna</label>
             <div class="input-wrap"><input id="loginUser" type="text" name="username" autocomplete="username" maxlength="64" placeholder="cth: nama.anda" /></div>
           </div>
           <div class="field" style="margin-top:8px">
-            <label class="tiny muted" for="loginPass">Kata laluan</label>
+            <label class="tiny muted" for="loginPass" data-i18n="authentication.password">Kata laluan</label>
             <div class="input-wrap" style="display:flex;gap:8px;align-items:center">
               <input id="loginPass" type="password" name="password" autocomplete="current-password" maxlength="128" placeholder="••••••••" style="flex:1" />
-              <button class="btn-ghost" type="button" id="loginPassToggle" aria-label="Tunjuk kata laluan" style="padding:6px 10px">Lihat</button>
+              <button class="btn-ghost" type="button" id="loginPassToggle" aria-label="Tunjuk kata laluan" style="padding:6px 10px" data-i18n="authentication.showPassword">Lihat</button>
             </div>
           </div>
-          <button class="btn-primary btn-block" type="submit" id="loginSubmit" style="margin-top:12px">Log masuk</button>
+          <button class="btn-primary btn-block" type="submit" id="loginSubmit" style="margin-top:12px" data-i18n="authentication.signIn">Log masuk</button>
           <p class="tiny field-msg" id="loginErr" role="alert"></p>
         </form>
         <input id="keyInput" type="hidden" value="" /><a class="btn btn-ghost btn-block" href="index.html" style="margin-top:8px;text-decoration:none">Halaman pesakit</a>
@@ -327,27 +328,35 @@
 
     <!-- ---------- SETTINGS ---------- -->
     <section class="screen" id="screen-settings" data-route="settings" aria-labelledby="setTitle" hidden>
-      <div class="screen-head"><h2 id="setTitle">Tetapan</h2></div>
+      <div class="screen-head"><h2 id="setTitle" data-i18n="settings.title">Tetapan</h2></div>
       <div class="card glass" id="settingsCard"><p class="tiny muted">Memuatkan…</p></div>
+      <article class="card glass" style="padding:14px;margin-top:10px">
+        <div class="eyebrow" data-i18n="settings.preferences">Keutamaan Aplikasi</div>
+        <label class="tiny muted" style="display:block;margin-top:8px" data-i18n="settings.language">Bahasa aplikasi</label>
+        <div class="filters" data-lang-switch style="margin-top:8px"></div>
+        <p class="tiny muted" style="margin-top:6px" data-i18n="settings.languageDescription">Pilih bahasa pilihan anda</p>
+        <p class="tiny field-msg" id="langSaved"></p>
+      </article>
+
       <article class="card glass" id="settingsForm" style="padding:14px;margin-top:10px">
-        <div class="eyebrow">Waktu operasi &amp; tempahan</div>
+        <div class="eyebrow" data-i18n="settings.operatingHours">Waktu operasi &amp; tempahan</div>
         <div class="field" style="margin-top:8px">
-          <label class="tiny muted" for="setOpen">Waktu buka</label>
+          <label class="tiny muted" for="setOpen" data-i18n="settings.open">Waktu buka</label>
           <input id="setOpen" type="time" value="09:00">
         </div>
         <div class="field" style="margin-top:8px">
-          <label class="tiny muted" for="setClose">Waktu tutup</label>
+          <label class="tiny muted" for="setClose" data-i18n="settings.close">Waktu tutup</label>
           <input id="setClose" type="time" value="17:00">
         </div>
         <div class="field" style="margin-top:8px">
-          <label class="tiny muted" for="setInc">Selang slot (minit)</label>
+          <label class="tiny muted" for="setInc" data-i18n="settings.slotIncrement">Selang slot (minit)</label>
           <input id="setInc" type="number" min="1" max="60" value="5">
         </div>
         <div class="field" style="margin-top:8px">
-          <label class="tiny muted" for="setAdv">Had tempahan awal (hari)</label>
+          <label class="tiny muted" for="setAdv" data-i18n="settings.maxAdvance">Had tempahan awal (hari)</label>
           <input id="setAdv" type="number" min="1" max="365" value="60">
         </div>
-        <button class="btn-primary btn-block" type="button" id="setSave" style="margin-top:10px">Simpan tetapan</button>
+        <button class="btn-primary btn-block" type="button" id="setSave" style="margin-top:10px" data-i18n="settings.save">Simpan tetapan</button>
         <p class="tiny field-msg" id="setMsg"></p>
       </article>
       <button class="btn-ghost btn-block" type="button" id="logoutBtn2" style="margin-top:14px;color:var(--error)">Log keluar</button>
@@ -385,5 +394,7 @@
 
 <script src="js/api.js"></script>
 <script src="js/staff-app.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/i18n-ui.js"></script>
 </body>
 </html>

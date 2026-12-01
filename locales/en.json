@@ -1,0 +1,111 @@
+{
+  "common": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "back": "Back",
+    "next": "Next",
+    "close": "Close",
+    "loading": "Loading…",
+    "search": "Search",
+    "confirm": "Confirm",
+    "edit": "Edit",
+    "delete": "Delete",
+    "yes": "Yes",
+    "no": "No",
+    "all": "All",
+    "none": "None",
+    "today": "Today",
+    "retry": "Try again",
+    "logout": "Sign Out",
+    "optional": "optional"
+  },
+  "navigation": {
+    "dashboard": "Home",
+    "appointments": "Appointments",
+    "calendar": "Calendar",
+    "more": "More",
+    "patients": "Patients",
+    "dentists": "Dentists",
+    "chairs": "Dental Chairs",
+    "services": "Services",
+    "analytics": "Analytics",
+    "settings": "Settings",
+    "home": "Home",
+    "book": "Book",
+    "myAppointments": "My Appointments"
+  },
+  "authentication": {
+    "welcome": "Welcome",
+    "subtitle": "Sign in to the clinic management portal.",
+    "username": "Username",
+    "password": "Password",
+    "login": "Sign In",
+    "signIn": "Sign in",
+    "showPassword": "Show",
+    "hidePassword": "Hide",
+    "localEntry": "Enter as staff",
+    "backToPatient": "Back to patient page",
+    "productionMode": "PRODUCTION MODE · staff sign-in required",
+    "localMode": "LOCAL TEST MODE · test data only",
+    "invalid": "Invalid username or password.",
+    "tooMany": "Too many attempts. Try again in 5 minutes."
+  },
+  "settings": {
+    "title": "Settings",
+    "preferences": "Application Preferences",
+    "language": "Application language",
+    "languageDescription": "Choose your preferred language",
+    "languageSaved": "Language preference saved.",
+    "operatingHours": "Operating hours & booking",
+    "open": "Opening time",
+    "close": "Closing time",
+    "slotIncrement": "Slot interval (minutes)",
+    "maxAdvance": "Advance booking limit (days)",
+    "save": "Save settings"
+  },
+  "home": {
+    "tagline": "Easy Booking, Beautiful Smiles",
+    "subtitle": "Book a dental appointment in seconds.",
+    "startBooking": "Start Booking",
+    "viewAppointments": "My Appointments"
+  },
+  "booking": {
+    "step": "Step {current} of {total}",
+    "service": "Choose Treatment",
+    "dentist": "Choose Dentist",
+    "datetime": "Choose Date & Time",
+    "details": "Patient Details",
+    "review": "Review Booking",
+    "success": "Booking Successful",
+    "pickService": "Choose a treatment first",
+    "noSlots": "No slots on this date.",
+    "reference": "Booking reference",
+    "fullName": "Full Name",
+    "ic": "Identification Number",
+    "phone": "Phone Number",
+    "confirmation": "Your appointment on {date} with {dentist} has been confirmed."
+  },
+  "statuses": {
+    "CONFIRMED": "Confirmed",
+    "PENDING_CONFIRMATION": "Awaiting confirmation",
+    "CHECKED_IN": "Checked In",
+    "IN_PROGRESS": "In Progress",
+    "COMPLETED": "Completed",
+    "CANCELLED": "Cancelled",
+    "NO_SHOW": "No show"
+  },
+  "validation": {
+    "required": "This field is required.",
+    "invalidTime": "Invalid time format.",
+    "passwordLength": "Password must be at least 12 characters.",
+    "icFormat": "Identification number must be 12 digits."
+  },
+  "errors": {
+    "generic": "Unexpected error. Please try again.",
+    "network": "Server is not responding.",
+    "SLOT_TAKEN": "Slot no longer available.",
+    "VALIDATION_ERROR": "Invalid details.",
+    "UNAUTHORIZED": "Invalid session. Please sign in again.",
+    "CHAIR_UNAVAILABLE": "No chair free at this time."
+  }
+}

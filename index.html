@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ms">
+<html lang="ms-MY">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -27,6 +27,7 @@
     <div class="hdr-title">
       <div class="hdr-eyebrow" id="hdrEyebrow">Klinik Pergigian</div>
       <h1 id="hdrTitle">DentaFlow</h1>
+      <div class="filters" data-lang-switch style="margin-top:6px"></div>
     </div>
 
     <div class="hdr-right">
@@ -67,12 +68,12 @@
 
         <div class="hero-body">
           <div class="eyebrow">DentaFlow by TECHaAM</div>
-          <h2 id="homeTitle">Tempahan Mudah,<br />Senyuman Indah</h2>
+          <h2 id="homeTitle"><span data-i18n="home.tagline">Tempahan Mudah, Senyuman Indah</span></h2>
           <p class="meta">Platform pengurusan pergigian digital yang memudahkan urusan pesakit dan klinik secara pintar, cekap dan sistematik.</p>
         </div>
 
         <button class="btn-primary btn-block hero-cta" type="button" id="startBooking">
-          Mula Tempah
+          <span data-i18n="home.startBooking">Mula Tempah</span>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg>
         </button>
       </div>
@@ -270,5 +271,7 @@
 <script src="js/api.js"></script>
 <script src="js/app.js"></script>
 <script src="js/booking.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/i18n-ui.js"></script>
 </body>
 </html>

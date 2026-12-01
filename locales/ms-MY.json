@@ -1,0 +1,111 @@
+{
+  "common": {
+    "save": "Simpan",
+    "cancel": "Batal",
+    "back": "Kembali",
+    "next": "Seterusnya",
+    "close": "Tutup",
+    "loading": "Sedang dimuatkan…",
+    "search": "Cari",
+    "confirm": "Sahkan",
+    "edit": "Sunting",
+    "delete": "Padam",
+    "yes": "Ya",
+    "no": "Tidak",
+    "all": "Semua",
+    "none": "Tiada",
+    "today": "Hari ini",
+    "retry": "Cuba lagi",
+    "logout": "Log Keluar",
+    "optional": "pilihan"
+  },
+  "navigation": {
+    "dashboard": "Utama",
+    "appointments": "Temujanji",
+    "calendar": "Kalendar",
+    "more": "Lagi",
+    "patients": "Pesakit",
+    "dentists": "Doktor Gigi",
+    "chairs": "Kerusi Pergigian",
+    "services": "Perkhidmatan",
+    "analytics": "Analitik",
+    "settings": "Tetapan",
+    "home": "Utama",
+    "book": "Tempah",
+    "myAppointments": "Temujanji Saya"
+  },
+  "authentication": {
+    "welcome": "Selamat Datang",
+    "subtitle": "Log masuk ke portal pengurusan klinik.",
+    "username": "Nama pengguna",
+    "password": "Kata laluan",
+    "login": "Log Masuk",
+    "signIn": "Log masuk",
+    "showPassword": "Lihat",
+    "hidePassword": "Sembunyi",
+    "localEntry": "Masuk sebagai staf",
+    "backToPatient": "Kembali ke halaman pesakit",
+    "productionMode": "MOD PRODUKSI · log masuk staf diperlukan",
+    "localMode": "MOD UJIAN LOKAL · data ujian tanpa nama sebenar",
+    "invalid": "Nama pengguna atau kata laluan tidak sah.",
+    "tooMany": "Terlalu banyak percubaan. Cuba lagi selepas 5 minit."
+  },
+  "settings": {
+    "title": "Tetapan",
+    "preferences": "Keutamaan Aplikasi",
+    "language": "Bahasa aplikasi",
+    "languageDescription": "Pilih bahasa pilihan anda",
+    "languageSaved": "Pilihan bahasa telah disimpan.",
+    "operatingHours": "Waktu operasi & tempahan",
+    "open": "Waktu buka",
+    "close": "Waktu tutup",
+    "slotIncrement": "Selang slot (minit)",
+    "maxAdvance": "Had tempahan awal (hari)",
+    "save": "Simpan tetapan"
+  },
+  "home": {
+    "tagline": "Tempahan Mudah, Senyuman Indah",
+    "subtitle": "Tempah janji temu pergigian dalam beberapa saat.",
+    "startBooking": "Mula Tempah",
+    "viewAppointments": "Temujanji Saya"
+  },
+  "booking": {
+    "step": "Langkah {current}/{total}",
+    "service": "Pilih Rawatan",
+    "dentist": "Pilih Doktor Gigi",
+    "datetime": "Pilih Tarikh & Masa",
+    "details": "Maklumat Pesakit",
+    "review": "Semak Tempahan",
+    "success": "Tempahan Berjaya",
+    "pickService": "Pilih rawatan dahulu",
+    "noSlots": "Tiada slot pada tarikh ini.",
+    "reference": "Rujukan tempahan",
+    "fullName": "Nama Penuh",
+    "ic": "No. Kad Pengenalan",
+    "phone": "Nombor Telefon",
+    "confirmation": "Janji temu anda pada {date} bersama {dentist} telah disahkan."
+  },
+  "statuses": {
+    "CONFIRMED": "Disahkan",
+    "PENDING_CONFIRMATION": "Menunggu pengesahan",
+    "CHECKED_IN": "Telah Mendaftar Masuk",
+    "IN_PROGRESS": "Sedang Dirawat",
+    "COMPLETED": "Selesai",
+    "CANCELLED": "Dibatalkan",
+    "NO_SHOW": "Tidak hadir"
+  },
+  "validation": {
+    "required": "Medan ini diperlukan.",
+    "invalidTime": "Format masa tidak sah.",
+    "passwordLength": "Kata laluan mesti sekurang-kurangnya 12 aksara.",
+    "icFormat": "No. kad pengenalan mesti 12 digit."
+  },
+  "errors": {
+    "generic": "Ralat tidak dijangka. Sila cuba lagi.",
+    "network": "Pelayan tidak menjawab.",
+    "SLOT_TAKEN": "Slot tidak lagi tersedia.",
+    "VALIDATION_ERROR": "Maklumat tidak sah.",
+    "UNAUTHORIZED": "Sesi tidak sah. Sila log masuk semula.",
+    "CHAIR_UNAVAILABLE": "Tiada kerusi kosong pada waktu ini."
+  }
+}
