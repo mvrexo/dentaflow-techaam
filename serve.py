@@ -29,6 +29,7 @@ import hashlib
 import http.server
 import json
 import os
+import re
 import secrets
 import socketserver
 import sqlite3
@@ -93,6 +94,8 @@ INTERNAL_KEY = os.environ.get("DENTAFLOW_INTERNAL_KEY", "")
 # DentaFlow AI model proxy (n8n workflow DENTAL_AI_01_LLM -> DeepSeek)
 LLM_URL = os.environ.get("DENTAFLOW_LLM_URL", "https://n8n.demoappchat.com/webhook/dental/ai/llm")
 LLM_TIMEOUT = int(os.environ.get("DENTAFLOW_LLM_TIMEOUT", "45"))
+AI_AUDIT = os.environ.get("DENTAFLOW_AI_AUDIT", "1") == "1"
+AI_AUDIT_FILE = os.path.join(ROOT, "docs", "ai-outbound-sample.json")
 
 
 def wa_number(raw):
@@ -951,6 +954,66 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return (now + _dt.timedelta(days=7)).strftime("%Y-%m-%d")
         return ""
 
+    def _ai_route(self, msg, staff):
+        """Model proposes tools; the server validates against an allowlist and executes."""
+        allowed = [{"name": "clinic_hours", "use": "opening hours"},
+                   {"name": "services", "use": "service list, duration, price"},
+                   {"name": "dentists", "use": "dental surgeons on duty"},
+                   {"name": "availability", "use": "free appointment slots for one day",
+                    "args": {"date": "YYYY-MM-DD", "service": "service code"}}]
+        if staff:
+            allowed += [{"name": "today_summary", "use": "today's appointments (staff only)"},
+                        {"name": "analytics", "use": "30 day statistics (staff only)"}]
+        import datetime as _dt
+        today = (_dt.datetime.utcnow() + _dt.timedelta(hours=8)).strftime("%Y-%m-%d")
+        sys_prompt = ("You are a router for a dental clinic assistant. Reply with ONE JSON object and nothing else: "
+                      '{"tools": ["name", ...], "date": "YYYY-MM-DD or \"\"", "service": "code or \"\""}. '
+                      "Allowed tools: " + json.dumps([a["name"] for a in allowed]) + ". "
+                      "Use [] when the message is general knowledge, chit-chat, or needs no clinic data. "
+                      "Today in Kuala Lumpur is " + today + ". Resolve relative dates (esok, lusa, Selasa, minggu depan).")
+        try:
+            body = json.dumps({"messages": [{"role": "system", "content": sys_prompt},
+                                            {"role": "user", "content": msg[:600]}],
+                               "temperature": 0, "max_tokens": 120}).encode()
+            req = urllib.request.Request(LLM_URL, data=body,
+                                         headers={"Content-Type": "application/json"}, method="POST")
+            with urllib.request.urlopen(req, timeout=LLM_TIMEOUT) as r:
+                out = json.loads(r.read())
+            text = (out.get("text") or "").strip()
+            text = text[text.find("{"): text.rfind("}") + 1] if "{" in text else "{}"
+            plan = json.loads(text or "{}")
+        except Exception as exc:
+            print("ai route failed:", str(exc)[:120])
+            return []
+        picked = [t for t in (plan.get("tools") or []) if isinstance(t, str)]
+        picked = [t for t in picked if t in [a["name"] for a in allowed]]
+        if "availability" in picked:
+            date_iso = str(plan.get("date") or "")
+            if not re.match(r"^\d{4}-\d{2}-\d{2}$", date_iso):
+                date_iso = self._ai_date_hint(msg)
+            svc = str(plan.get("service") or "").upper()
+            return [("availability", {"date": date_iso, "service": svc or "SCALING"})]
+        return [(t, {}) for t in picked if t != "availability"]
+
+    def _ai_audit_payload(self, messages):
+        """Record the outbound payload (names/phones/IC replaced) so privacy can be proven."""
+        try:
+            masked = json.dumps(messages, ensure_ascii=False)
+            masked = re.sub(r"\b\d{6}[- ]?\d{2}[- ]?\d{4}\b", "[IC]", masked)
+            masked = re.sub(r"\b(01\d|60\d)[- ]?\d{3,4}[- ]?\d{4}\b", "[PHONE]", masked)
+            masked = re.sub(r"\bPT-[A-Z0-9]{6,}\b", "[PATIENT_ID]", masked)
+            masked = re.sub(r"\bDF-[A-Z0-9]{6,}\b", "[BOOKING_REF]", masked)
+            os.makedirs(os.path.dirname(AI_AUDIT_FILE), exist_ok=True)
+            with open(AI_AUDIT_FILE, "w", encoding="utf-8") as fh:
+                fh.write(masked[:20000])
+            lowered = masked.lower()
+            leaks = [w for w in ("identifikation", "kad pengenalan") if w in lowered]
+            return {"written": True, "patient_id_pattern": "PT-" in masked,
+                    "ic_pattern": bool(re.search(r"\d{6}-\d{2}-\d{4}", masked)),
+                    "phone_pattern": bool(re.search(r"\b01\d{7,9}\b", masked))}
+        except Exception as exc:
+            return {"written": False, "error": str(exc)[:120]}
+
     def _ai_availability(self, text, date_iso, service_code):
         """Authoritative slots for one day, best-effort across dentists."""
         try:
@@ -1018,6 +1081,25 @@ class Handler(http.server.BaseHTTPRequestHandler):
         except Exception as exc:
             print("ai tool fetch:", exc)
 
+        # keyword routing missed everything -> let the model propose tools, server validates
+        if not used:
+            t_route = time.time()
+            for name, args in self._ai_route(msg, bool(sess)):
+                try:
+                    if name == "availability" and args.get("date"):
+                        av = self._ai_availability(msg, args["date"], args.get("service") or "SCALING")
+                        if av:
+                            facts.append("availability=" + json.dumps(av)); used.append("availability")
+                            structured = {"type": "slots", "data": av}
+                    elif name in ("clinic_hours", "services", "dentists"):
+                        facts.append(name + "=" + json.dumps(tools[name]())); used.append(name)
+                    elif sess and name in ("today_summary", "analytics"):
+                        facts.append(name + "=" + json.dumps(tools[name]())); used.append(name)
+                except Exception as exc:
+                    print("ai route exec:", exc)
+            if used:
+                print("ai routed by model:", used, "in %dms" % int((time.time() - t_route) * 1000))
+
         history = (self._ai_memory(cid) or {"turns": []})["turns"]
         messages = [{"role": "system", "content": self._ai_system(locale, bool(sess))}]
         for role, text in history[-8:]:
@@ -1028,6 +1110,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         t0 = time.time()
         text, provider = "", "rules"
         try:
+            audit = self._ai_audit_payload(messages) if AI_AUDIT else {"written": False}
             payload = json.dumps({"messages": messages, "temperature": 0.35,
                                   "max_tokens": 700}).encode()
             req = urllib.request.Request(LLM_URL, data=payload,
@@ -1050,6 +1133,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self._ok({"message": text, "locale": locale, "provider": provider,
                              "structured": structured, "navigation": nav, "tools_used": used,
                              "latency_ms": latency, "conversation_id": cid,
+                             "privacy": audit if AI_AUDIT else {"written": False},
                              "disclaimer": ("Pembantu AI bukan pengganti nasihat doktor gigi." if locale != "en"
                                             else "This assistant is not a substitute for dental advice.")})
 

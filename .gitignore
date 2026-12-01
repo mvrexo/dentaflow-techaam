@@ -33,3 +33,4 @@ serve.log
 .testdata.json
 tools/.prod-login.json
 *.log
+docs/ai-outbound-sample.json

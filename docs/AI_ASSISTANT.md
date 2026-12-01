@@ -49,3 +49,17 @@ kepada model — ia tidak boleh membaca pangkalan data, Data Tables atau webhook
 - Model tidak boleh membuat tempahan (disengajakan) — pengesahan kekal pada skrin tempahan.
 - Pengetahuan am bergantung pada model; tiada capaian internet.
 - Ujian dijalankan pada DeepSeek `deepseek-chat` sahaja; penyedia lain belum diuji.
+
+
+---
+
+## Kemas kini 2026-12-01 15:43 — routing semantik dan audit privasi
+
+- **Routing semantik**: bila pemadanan kata kunci gagal, gateway bertanya kepada model untuk memilih
+  tool (`{"tools":…, "date":…, "service":…}`), kemudian **mengesahkan** pilihan itu terhadap senarai
+  putih dan melaksanakannya sendiri. Model tidak boleh mencipta tool, menukar kebenaran, atau
+  melaksanakan SQL/HTTP. Contoh berjaya: "petang Khamis ni ada ruang tak?" → `availability` 3 Dis 2026.
+- **Audit payload**: setiap permintaan keluar disalin ke `docs/ai-outbound-sample.json` dengan
+  IC/nombor telefon/ID pesakit/rujukan tempahan ditukar penanda. Respons API memulangkan blok
+  `privacy` (`patient_id_pattern`, `ic_pattern`, `phone_pattern`).
+- **Had memori**: TTL 30 min, 8 giliran, 200 perbualan; dipadam apabila pelayan dimulakan semula.
