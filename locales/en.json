@@ -204,5 +204,9 @@
     },
     "fabLabel": "Ask DentaFlowAI",
     "hint": "Need help? Ask me."
+  },
+  "auth": {
+    "patientEntry": "Enter as patient",
+    "patientEntryHint": "Open the patient app"
   }
 }

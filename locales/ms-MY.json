@@ -204,5 +204,9 @@
     },
     "fabLabel": "Tanya DentaFlowAI",
     "hint": "Perlu bantuan? Tanya saya."
+  },
+  "auth": {
+    "patientEntry": "Masuk sebagai pesakit",
+    "patientEntryHint": "Buka app pesakit"
   }
 }
