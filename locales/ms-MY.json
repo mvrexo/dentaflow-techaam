@@ -181,5 +181,26 @@
     "duration": "Tempoh",
     "minutesUnit": "minit",
     "shortestUnit": "minit"
+  },
+  "ai": {
+    "title": "DentaFlow AI",
+    "subtitle": "Pembantu Pergigian Pintar",
+    "welcome": "Apa yang boleh saya bantu?",
+    "placeholder": "Tanya DentaFlow AI...",
+    "send": "Hantar",
+    "newChat": "Perbualan Baharu",
+    "thinking": "Sedang mendapatkan maklumat...",
+    "unavailable": "Pembantu AI tidak tersedia buat masa ini.",
+    "disclaimer": "Pembantu AI bukan pengganti nasihat doktor gigi.",
+    "suggest": {
+      "slots": "Ada slot kosong hari ini?",
+      "services": "Apakah perkhidmatan yang tersedia?",
+      "hours": "Bilakah klinik dibuka?",
+      "howToBook": "Bagaimana hendak membuat tempahan?",
+      "summary": "Ringkaskan operasi hari ini.",
+      "today": "Berapa janji temu hari ini?",
+      "dentists": "Semak jadual doktor gigi.",
+      "cancellations": "Ringkaskan pembatalan minggu ini."
+    }
   }
 }

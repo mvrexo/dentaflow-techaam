@@ -345,23 +345,56 @@ class Handler(http.server.BaseHTTPRequestHandler):
                                                    "error": {"code": "FORBIDDEN", "message": "Loopback sahaja."}}))
         parsed = urllib.parse.urlparse(self.path)
         path = urllib.parse.unquote(parsed.path)
+        cmd = self.command
 
+        # ---- auth ----
         if path == "/auth/login":
             return self.login_route()
         if path == "/auth/me":
             return self.me_route()
         if path == "/auth/logout":
             return self.logout_route()
+
+        # ---- session ----
         if path == "/local/session":
             return self.session_route()
-        if path == "/local/availability" and WRITE_BACKEND == "db":
-            return self.db_availability(parsed.query)
-        if path == "/local/patients/register":
-            return self.db_register()
-        if path == "/local/appointments":
-            return self.db_create_appointment()
-        if path == "/local/action" and WRITE_BACKEND == "db":
-            return self.db_action()
+
+        # ---- DentaFlow AI (read-only, permissions enforced server-side) ----
+        if path == "/local/ai/status":
+            return self.ai_status()
+        if path == "/local/ai/chat":
+            return self.ai_chat()
+
+        # ---- transactional store routes (WRITE_BACKEND=db) ----
+        if WRITE_BACKEND == "db":
+            if path == "/local/availability":
+                return self.db_availability(parsed.query)
+            if path == "/local/patients/register":
+                return self.db_register()
+            if path == "/local/appointments":
+                return self.db_create_appointment()
+            if path == "/local/action":
+                return self.db_action()
+            if path == "/local/staff/appointments":
+                return self.db_list_appointments(parsed.query)
+            if path == "/local/staff/analytics":
+                return self.db_analytics(parsed.query)
+            if path == "/local/staff/patients/profile":
+                return self.db_patient_profile(parsed.query)
+            if path == "/local/staff/patients":
+                return self.db_patients(parsed.query)
+            if path == "/local/staff/blocks":
+                return self.db_blocks()
+
+        # ---- settings writes: production only ----
+        if path == "/local/staff/settings" and cmd in ("POST", "PUT") and MODE != "PRODUCTION":
+            body = self.json_body()
+            self._pending_body = body
+            if str(body.get("action") or "list").lower() == "save":
+                return self.send_body(403, json.dumps({"success": False, "error": {
+                    "code": "SETTINGS_PRODUCTION_ONLY",
+                    "message": "Tetapan klinik hanya boleh diubah dalam mod PRODUCTION."}}))
+
         if path.startswith("/local/"):
             return self.gate(parsed, path)
         return self.static(path)
@@ -498,6 +531,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if self.command in ("POST", "DELETE") and not self.csrf_ok(sess):
             return self.csrf_fail(sess)
 
+        if path == "/local/ai/status":
+            return self.ai_status()
+        if path == "/local/ai/chat":
+            return self.ai_chat()
         if path == "/local/staff/analytics" and WRITE_BACKEND == "db":
             return self.db_analytics(parsed.query)
         if path == "/local/staff/patients" and WRITE_BACKEND == "db":
@@ -647,6 +684,201 @@ class Handler(http.server.BaseHTTPRequestHandler):
         data["removed_by_store"] = len(slots) - len(keep)
         payload["data"] = data
         return self.send_body(200, json.dumps(payload))
+
+    # ---------- DentaFlow AI (read-only tools, server-side permissions) ----------
+    def ai_status(self):
+        _, sess = self.session()
+        return self._ok({
+            "available": True,
+            "provider": "deepseek" if os.environ.get("DENTAFLOW_AI_MODEL") else "rules",
+            "staff_mode": bool(sess),
+            "locale_default": "ms-MY",
+            "tools": ["clinic_hours", "services", "dentists", "availability",
+                      "today_summary", "analytics", "navigate"],
+            "limits": {"max_message_chars": 600, "max_context": 12},
+        })
+
+    def _ai_tools(self, sess):
+        """Real, read-only reads. Nothing here trusts the client for identity."""
+        st = store()
+        cfg = {}
+        tools = {}
+
+        def clinic_hours():
+            try:
+                key = staff_key()
+                req = urllib.request.Request(UPSTREAM + "/staff/settings",
+                                             data=json.dumps({"action": "list"}).encode(),
+                                             headers={"Content-Type": "application/json", "X-TECHAAM-KEY": key},
+                                             method="POST")
+                with urllib.request.urlopen(req, timeout=20) as r:
+                    d = json.loads(r.read())
+                v = ((d.get("data") or {}).get("settings") or {})
+                return {"open": v.get("dental_open_time"), "close": v.get("dental_close_time"),
+                        "slot_increment": v.get("dental_slot_increment"),
+                        "max_advance_days": v.get("dental_max_advance_days")}
+            except Exception:
+                return {"open": None, "close": None, "unavailable": True}
+
+        def services():
+            try:
+                key = staff_key()
+                req = urllib.request.Request(UPSTREAM + "/staff/catalogue?resource=services",
+                                             headers={"X-TECHAAM-KEY": key})
+                with urllib.request.urlopen(req, timeout=20) as r:
+                    d = json.loads(r.read())
+                out = []
+                for sv in ((d.get("data") or {}).get("services") or []):
+                    if str(sv.get("active")) in ("True", "true", "1"):
+                        out.append({"name": sv.get("service_name"), "code": sv.get("service_code"),
+                                    "minutes": sv.get("duration_minutes")})
+                return out[:12]
+            except Exception:
+                return []
+
+        def dentists():
+            try:
+                key = staff_key()
+                req = urllib.request.Request(UPSTREAM + "/staff/catalogue?resource=dentists",
+                                             headers={"X-TECHAAM-KEY": key})
+                with urllib.request.urlopen(req, timeout=20) as r:
+                    d = json.loads(r.read())
+                return [{"name": x.get("display_name")} for x in ((d.get("data") or {}).get("dentists") or [])
+                        if str(x.get("active")) in ("True", "true", "1")]
+            except Exception:
+                return []
+
+        def today_summary():
+            if not sess:
+                return {"denied": "staff_session_required"}
+            today = time.strftime("%Y-%m-%d")
+            rows = [r for r in st.list_appointments(day=today)]
+            counts = {}
+            for r in rows:
+                counts[r["status"]] = counts.get(r["status"], 0) + 1
+            return {"date": today, "total": len(rows), "by_status": counts}
+
+        def analytics(days=30):
+            if not sess:
+                return {"denied": "staff_session_required"}
+            rows = st.list_appointments()
+            cutoff = time.strftime("%Y-%m-%d", time.gmtime(time.time() - days * 86400))
+            rows = [r for r in rows if str(r["start_at"])[:10] >= cutoff]
+            by_service, cancelled = {}, 0
+            for r in rows:
+                key = r["service_name"] or r["service_code"] or "(tiada)"
+                by_service[key] = by_service.get(key, 0) + 1
+                if r["status"] == "CANCELLED":
+                    cancelled += 1
+            top = sorted(by_service.items(), key=lambda x: -x[1])[:3]
+            return {"window_days": days, "total": len(rows), "cancelled": cancelled,
+                    "top_services": [{"name": k, "count": v} for k, v in top],
+                    "source": "transactional-store"}
+
+        tools.update({"clinic_hours": clinic_hours, "services": services, "dentists": dentists,
+                      "today_summary": today_summary, "analytics": analytics})
+        return tools
+
+    def ai_chat(self):
+        body = self.json_body()
+        msg = str(body.get("message") or "").strip()[:600]
+        locale = "en" if str(body.get("locale") or "").lower().startswith("en") else "ms-MY"
+        _, sess = self.session()
+        if not msg:
+            return self.send_body(400, json.dumps({"success": False, "error": {
+                "code": "VALIDATION_ERROR", "message": "Mesej diperlukan."}}))
+
+        # deterministic privacy filter: never forward identifiers to a model or echo them
+        import re as _re
+        cleaned = _re.sub(r"\b\d{6}[- ]?\d{2}[- ]?\d{4}\b", "[disembunyikan]", msg)
+        cleaned = _re.sub(r"\b(01\d)[- ]?\d{3,4}[- ]?\d{4}\b", "[disembunyikan]", cleaned)
+
+        tools = self._ai_tools(sess)
+        low = cleaned.lower()
+        t = ("en" if locale == "en" else "ms")
+
+        def has(*words):
+            return any(w in low for w in words)
+
+        # ---- intent routing (no model needed for verified facts) ----
+        if has("waktu", "jam buka", "buka", "hours", "open", "operasi", "operating"):
+            h = tools["clinic_hours"]()
+            if h.get("unavailable"):
+                return self._ai_reply(t, "Klinik: maklumat waktu tidak dapat diambil sekarang." ,
+                                      "Clinic: opening hours are unavailable right now.", {"type": "error"})
+            return self._ai_reply(t,
+                "Waktu operasi klinik: %s hingga %s. Slot setiap %s minit, tempahan maksimum %s hari ke hadapan." %
+                (h.get("open"), h.get("close"), h.get("slot_increment"), h.get("max_advance_days")),
+                "Clinic hours: %s to %s. Slots every %s minutes, bookings up to %s days ahead." %
+                (h.get("open"), h.get("close"), h.get("slot_increment"), h.get("max_advance_days")),
+                {"type": "clinic_hours", "data": h})
+
+        if has("perkhidmatan", "servis", "service", "rawatan apa", "treatment"):
+            sv = tools["services"]()
+            if not sv:
+                return self._ai_reply(t, "Senarai perkhidmatan tidak dapat diambil sekarang.",
+                                      "The service list is unavailable right now.", {"type": "error"})
+            names = ", ".join("%s (%s minit)" % (s["name"], s["minutes"]) for s in sv[:6])
+            names_en = ", ".join("%s (%s min)" % (s["name"], s["minutes"]) for s in sv[:6])
+            return self._ai_reply(t, "Perkhidmatan aktif: " + names + ".", "Active services: " + names_en + ".",
+                                  {"type": "services", "data": sv})
+
+        if has("doktor", "dentist"):
+            de = tools["dentists"]()
+            names = ", ".join(d["name"] for d in de) or ("tiada" if t == "ms" else "none")
+            return self._ai_reply(t, "Doktor aktif: " + names + ".",
+                                  "Active dentists: " + names + ".",
+                                  {"type": "dentists", "data": de})
+
+        if has("hari ini", "today", "ringkas", "summar", "berapa janji"):
+            s2 = tools["today_summary"]()
+            if s2.get("denied"):
+                return self._ai_reply(t, "Ringkasan operasi hanya untuk staf yang log masuk.",
+                                      "Operational summaries require a staff session.",
+                                      {"type": "denied"}, allow_nav=False)
+            st_map = s2["by_status"]
+            body_ms = ("Hari ini (%s): %d janji temu — disahkan %d, daftar masuk %d, sedang dirawat %d, selesai %d, batal %d." %
+                       (s2["date"], s2["total"], st_map.get("CONFIRMED", 0), st_map.get("CHECKED_IN", 0),
+                        st_map.get("IN_PROGRESS", 0), st_map.get("COMPLETED", 0), st_map.get("CANCELLED", 0)))
+            body_en = ("Today (%s): %d appointments — confirmed %d, checked in %d, in progress %d, completed %d, cancelled %d." %
+                       (s2["date"], s2["total"], st_map.get("CONFIRMED", 0), st_map.get("CHECKED_IN", 0),
+                        st_map.get("IN_PROGRESS", 0), st_map.get("COMPLETED", 0), st_map.get("CANCELLED", 0)))
+            return self._ai_reply(t, body_ms, body_en, {"type": "summary", "data": s2})
+
+        if has("analitik", "analytics", "minggu", "week", "batal", "cancel"):
+            a = tools["analytics"]()
+            if a.get("denied"):
+                return self._ai_reply(t, "Analitik hanya untuk staf yang log masuk.",
+                                      "Analytics require a staff session.", {"type": "denied"}, allow_nav=False)
+            top = ", ".join("%s (%d)" % (x["name"], x["count"]) for x in a["top_services"]) or "-"
+            return self._ai_reply(t,
+                "Dalam %d hari: %d janji temu, %d pembatalan. Perkhidmatan teratas: %s." % (a["window_days"], a["total"], a["cancelled"], top),
+                "Last %d days: %d appointments, %d cancellations. Top services: %s." % (a["window_days"], a["total"], a["cancelled"], top),
+                {"type": "analytics", "data": a})
+
+        if has("tempah", "book", "slot", "kosong"):
+            nav = [{"label": "Tempahan baharu" if t == "ms" else "New booking", "route": "#/booking/service"},
+                   {"label": "Temujanji" if t == "ms" else "Appointments", "route": "#/appointments"}]
+            return self._ai_reply(t,
+                "Saya boleh bantu cari waktu, tetapi tempahan mesti disahkan oleh anda dalam aplikasi. Buka skrin tempahan untuk melihat slot sebenar.",
+                "I can help you find a time, but the booking must be confirmed by you in the app. Open the booking screen to see real slots.",
+                {"type": "navigate", "route": "#/booking/service"}, nav=nav)
+
+        # ---- safe fallback: no model available in this environment ----
+        return self._ai_reply(t,
+            "Saya boleh membantu dengan: waktu operasi, senarai perkhidmatan, doktor, ringkasan operasi hari ini (staf), analitik (staf) dan panduan tempahan. Saya tidak menjawab soalan klinikal atau membuat tempahan sendiri.",
+            "I can help with: opening hours, services, dentists, today's operational summary (staff), analytics (staff) and booking guidance. I do not give clinical advice or book on your behalf.",
+            {"type": "help"})
+
+    def _ai_reply(self, lang, ms, en, structured, nav=None, allow_nav=True):
+        text = en if lang == "en" else ms
+        navs = nav if nav is not None else (
+            [{"label": "Temujanji" if lang == "ms" else "Appointments", "route": "#/appointments"}] if allow_nav else [])
+        return self._ok({"message": text, "locale": "en" if lang == "en" else "ms-MY",
+                         "structured": structured, "navigation": navs,
+                         "disclaimer": ("Pembantu AI bukan pengganti nasihat doktor gigi." if lang == "ms"
+                                        else "This assistant is not a substitute for dental advice."),
+                         "provider": "rules"})
 
     def db_analytics(self, query):
         """Same response shape as DENTAL_05 so the existing screen renders unchanged,

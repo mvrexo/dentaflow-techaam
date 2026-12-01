@@ -181,5 +181,26 @@
     "duration": "Duration",
     "minutesUnit": "min",
     "shortestUnit": "min"
+  },
+  "ai": {
+    "title": "DentaFlow AI",
+    "subtitle": "Intelligent Dental Assistant",
+    "welcome": "What can I help you with?",
+    "placeholder": "Ask DentaFlow AI...",
+    "send": "Send",
+    "newChat": "New conversation",
+    "thinking": "Getting the information...",
+    "unavailable": "The AI assistant is unavailable right now.",
+    "disclaimer": "This assistant is not a substitute for dental advice.",
+    "suggest": {
+      "slots": "Are there any available slots today?",
+      "services": "What services are available?",
+      "hours": "What are the clinic opening hours?",
+      "howToBook": "How do I book an appointment?",
+      "summary": "Summarize today's operations.",
+      "today": "How many appointments are scheduled today?",
+      "dentists": "Check dentist schedules.",
+      "cancellations": "Summarize this week's cancellations."
+    }
   }
 }
