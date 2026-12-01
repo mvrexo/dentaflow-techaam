@@ -35,7 +35,7 @@ DENTAL_02_Availability — modified twice today (midnight minutes, block scope) 
 | Gate | State | Reason |
 |---|---|---|
 | A Functional completeness | PASS (core) | patient + staff + booking + leave + downtime + settings done |
-| B Business logic | PASS | availability and creation enforce the same rules (verified by negative tests) |
+| B Business logic | PASS | availability (store-aware), creation and reschedule share one rule set |
 | C Data integrity | **FAIL 2026-12-01 10:06** | concurrent registration created 5 duplicate patients (no unique constraint) |
 | D Concurrency | **FAIL 2026-12-01 10:06** | same-slot races converge, but a double reschedule produced TWO confirmed appointments from one |
 | E Security | **PASS (core) 2026-12-01 09:52** | staff accounts (scrypt), sessions, CSRF, roles, rate limit, audit log; HTTPS at deploy |
@@ -43,9 +43,8 @@ DENTAL_02_Availability — modified twice today (midnight minutes, block scope) 
 | G UI/UX | PASS | mobile shell, no overflow, premium design intact |
 | H Testing | FAIL | mandatory modules untested because unbuilt |
 | I Documentation | PARTIAL | V7-V10 docs exist; RC manual set missing |
-| J Deployment prep | PARTIAL | separate stores proven; analytics + availability still n8n; PostgreSQL not installed here |
+| J Deployment prep | PARTIAL 2026-12-01 10:36 | Vercel files + `.env` table + PG DDL prepared; availability now store-aware; no Vercel/PG to test against |
 
 ## Exact next action
 
-Move availability + analytics onto the store (the last shared reads), then apply
-`docs/migrations/postgres.sql` on a real PostgreSQL instance and re-run the concurrency suite against it.
+Analytics → store (last shared read), then PostgreSQL provisioning and a Vercel preview deployment.
