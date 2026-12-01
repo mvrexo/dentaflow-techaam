@@ -110,7 +110,9 @@
     "slotsFree": "{count} free slots",
     "availabilityError": "Could not load availability ({code}).",
     "minutes": "{count} minutes",
-    "monthYear": "MMMM yyyy"
+    "monthYear": "MMMM yyyy",
+    "whatsappSent": "Booking details have been sent to WhatsApp {to}",
+    "whatsappDemo": "Demo mode — the message is recorded, nothing is actually sent."
   },
   "statuses": {
     "CONFIRMED": "Confirmed",

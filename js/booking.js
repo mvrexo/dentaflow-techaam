@@ -376,6 +376,26 @@
     }
   });
 
+  function waNote(d) {
+    const n = d.notification || {};
+    const el = document.getElementById("waNote");
+    if (!el) return;
+    if (!n.queued) {
+      el.hidden = true;
+      return;
+    }
+    const to = n.to_display || "";
+    const demo = n.mode === "demo";
+    el.hidden = false;
+    el.innerHTML =
+      '<span class="wa-ico" aria-hidden="true">' +
+        '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.5 14.1c-.2.7-1.3 1.3-1.8 1.4-.5.1-1 .1-1.6-.1a11 11 0 0 1-5.6-4.9c-.4-.7-.6-1.4-.3-2 .2-.5.6-.9.9-1 .2-.1.5-.1.7 0l.4.6.6 1.2c.1.2 0 .4-.1.6l-.4.5c-.1.2-.2.3 0 .6a8 8 0 0 0 3 2.6c.3.1.5.1.6 0l.7-.8c.2-.2.4-.2.6-.1l1.6.8c.2.1.3.3.2.6Z"/></svg>' +
+      "</span>" +
+      "<div><strong>" + tr("booking.whatsappSent", "Maklumat tempahan telah dihantar ke WhatsApp " + to, { to: to }) + "</strong>" +
+      (demo ? '<span class="tiny muted">' + tr("booking.whatsappDemo", "Mod demo — mesej direkodkan, tiada penghantaran sebenar.") + "</span>" : "") +
+      "</div>";
+  }
+
   function renderTicket(d) {
     const link = "appointments.html";   // the device cookie identifies the booking; no ref/token in the URL
     const view = $("viewAppt");
@@ -392,6 +412,7 @@
         '<div class="mini-row"><span>Masa</span><strong>' + slotLabel(d.start_at) + " – " + slotLabel(d.end_at) + "</strong></div>" +
         '<div class="mini-row"><span>' + tr("bookingScreens.duration", "Tempoh") + '</span><strong>' + tr("booking.minutes", (d.duration_minutes || "—") + " minit", { count: d.duration_minutes || 0 }) + "</strong></div>" +
       "</div>";
+    waNote(d);
   }
 
   window.TechaamBooking.canProceed = checkForm;

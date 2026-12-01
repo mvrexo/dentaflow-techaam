@@ -110,7 +110,9 @@
     "slotsFree": "{count} slot kosong",
     "availabilityError": "Tidak dapat mengambil ketersediaan ({code}).",
     "minutes": "{count} minit",
-    "monthYear": "MMMM yyyy"
+    "monthYear": "MMMM yyyy",
+    "whatsappSent": "Maklumat tempahan telah dihantar ke WhatsApp {to}",
+    "whatsappDemo": "Mod demo — mesej direkodkan, tiada penghantaran sebenar."
   },
   "statuses": {
     "CONFIRMED": "Disahkan",

@@ -1300,12 +1300,19 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 actor=actor, role=role)
             try:
                 phone = (patient_row or {}).get("phone_number") or body.get("phone_number")
-                if phone and not data.get("idempotent_replay"):
-                    store().enqueue_notification(
-                        data["booking_reference"], wa_number(phone), wa_message(data),
-                        data.get("patient_name"))
+                number = wa_number(phone)
+                if number and not data.get("idempotent_replay"):
+                    store().enqueue_notification(data["booking_reference"], number, wa_message(data),
+                                                 data.get("patient_name"))
+                    data["notification"] = {"queued": True, "to": number,
+                                            "to_display": "+" + number[:4] + "****" + number[-3:],
+                                            "mode": "demo" if WA_DRY_RUN else "live",
+                                            "channel": "whatsapp"}
+                else:
+                    data["notification"] = {"queued": False, "reason": "no_phone_on_file"}
             except Exception as exc:                              # notification must never fail a booking
                 print("notify enqueue failed:", exc)
+                data["notification"] = {"queued": False, "reason": "enqueue_error"}
             return self._ok(data, 200 if data.get("idempotent_replay") else 201, cookie=set_cookie)
         except Conflict as err:
             return self._fail(err, 409)
