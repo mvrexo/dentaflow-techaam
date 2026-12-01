@@ -1065,6 +1065,53 @@ class Handler(http.server.BaseHTTPRequestHandler):
             })
         return self._ok({"appointments": out, "count": len(out)})
 
+    _svc_cache = {"at": 0, "data": {}}
+
+    def _service_catalogue(self):
+        """Service name -> duration, cached for 5 minutes. Never trusted for permissions."""
+        now = time.time()
+        if self._svc_cache["data"] and now - self._svc_cache["at"] < 300:
+            return self._svc_cache["data"]
+        try:
+            req = urllib.request.Request(UPSTREAM + "/staff/catalogue?resource=services",
+                                         headers={"X-TECHAAM-KEY": staff_key()})
+            with urllib.request.urlopen(req, timeout=15) as r:
+                cat = json.loads(r.read())
+            out = {}
+            for sv in ((cat.get("data") or {}).get("services") or []):
+                out[str(sv.get("service_code") or "").upper()] = {
+                    "name": sv.get("service_name"), "minutes": int(sv.get("duration_minutes") or 30)}
+            self._svc_cache = {"at": now, "data": out}
+            return out
+        except Exception:
+            return self._svc_cache["data"] or {}
+
+    _names_cache = {"at": 0, "dentists": {}, "chairs": {}}
+
+    def _catalogue_names(self):
+        now = time.time()
+        if self._names_cache["dentists"] and now - self._names_cache["at"] < 300:
+            return self._names_cache
+        try:
+            req = urllib.request.Request(UPSTREAM + "/staff/catalogue",
+                                         headers={"X-TECHAAM-KEY": staff_key()})
+            with urllib.request.urlopen(req, timeout=15) as r:
+                cat = json.loads(r.read())
+            d = ((cat.get("data") or {}).get("dentists") or [])
+            c = ((cat.get("data") or {}).get("chairs") or [])
+            self._names_cache = {"at": now,
+                                 "dentists": {x.get("dentist_id"): x.get("display_name") for x in d},
+                                 "chairs": {x.get("resource_id"): x.get("resource_name") or x.get("name") for x in c}}
+        except Exception:
+            pass
+        return self._names_cache
+
+    def _service_info(self, code):
+        return self._service_catalogue().get(code) or {}
+
+    def _service_minutes(self, code):
+        return int((self._service_info(code) or {}).get("minutes") or 30)
+
     def db_create_appointment(self):
         body = self.json_body()
         _, sess = self.session()
@@ -1073,15 +1120,39 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 "code": "UNAUTHORIZED", "message": "Sesi diperlukan."}}))
         actor = sess["username"] if sess else "patient"
         role = sess["role"] if sess else "patient"
+
+        start_at = str(body.get("start_at") or "").strip()
+        end_at = str(body.get("end_at") or "").strip()
+        try:
+            start_dt = datetime.datetime.strptime(start_at[:19], "%Y-%m-%dT%H:%M:%S")
+        except Exception:
+            return self.send_body(400, json.dumps({"success": False, "error": {
+                "code": "VALIDATION_ERROR", "message": "Masa mula tidak sah."}}))
+
+        # the patient UI sends only start_at; the end time must come from the service duration
+        if not end_at:
+            minutes = self._service_minutes(str(body.get("service_code") or "").upper())
+            end_at = (start_dt + datetime.timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+
+        patient_reference = str(body.get("patient_reference") or "")
+        patient_row = None
+        if patient_reference:
+            patient_row = store().patient_by_id(patient_reference)
+        patient_name = body.get("patient_name") or (patient_row or {}).get("full_name")
+        service_code = str(body.get("service_code") or "").upper()
+        svc = self._service_info(service_code) or {}
+
         try:
             data = store().create_appointment(
-                patient_reference=str(body.get("patient_reference") or ""),
-                patient_name=body.get("patient_name"),
-                service_code=str(body.get("service_code") or "").upper(),
-                service_name=body.get("service_name"),
-                dentist_id=body.get("dentist_id"), dentist_name=body.get("dentist_name"),
-                resource_id=body.get("resource_id"), resource_name=body.get("resource_name"),
-                start_at=str(body.get("start_at") or ""), end_at=str(body.get("end_at") or ""),
+                patient_reference=patient_reference,
+                patient_name=patient_name,
+                service_code=service_code,
+                service_name=body.get("service_name") or svc.get("name"),
+                dentist_id=body.get("dentist_id"),
+                dentist_name=body.get("dentist_name") or self._catalogue_names()["dentists"].get(body.get("dentist_id")),
+                resource_id=body.get("resource_id"),
+                resource_name=body.get("resource_name") or self._catalogue_names()["chairs"].get(body.get("resource_id")),
+                start_at=start_at, end_at=end_at,
                 reserved_start_at=body.get("reserved_start_at"), reserved_end_at=body.get("reserved_end_at"),
                 idempotency_key=body.get("idempotency_key"),
                 actor=actor, role=role)

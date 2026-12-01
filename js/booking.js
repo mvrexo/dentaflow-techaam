@@ -87,6 +87,7 @@
   }
   function slotLabel(iso) {
     const d = new Date(iso);
+    if (!iso || isNaN(d.getTime())) return "—";          // never throw: a bad field must not fail the booking
     const f = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false });
     return f.format(d);
   }
@@ -347,7 +348,12 @@
         resource_id: state.slot.resource_id,
         idempotency_key: "ui-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8)
       });
-      renderTicket(res.data);
+      try {
+        renderTicket(res.data);
+      } catch (renderErr) {
+        // the appointment is already stored; never turn a display bug into a failed booking
+        if (window.console) console.warn("ticket render failed", renderErr);
+      }
       state.lastBooking = { ref: res.data.booking_reference, slot: res.data };
       setNote("Tempahan disimpan. Rujukan: " + res.data.booking_reference, "ok");
       state.slot = null;
@@ -384,7 +390,7 @@
         '<div class="mini-row"><span>Doktor</span><strong>' + d.dentist_name + "</strong></div>" +
         '<div class="mini-row"><span>Kerusi</span><strong>' + d.resource_name + "</strong></div>" +
         '<div class="mini-row"><span>Masa</span><strong>' + slotLabel(d.start_at) + " – " + slotLabel(d.end_at) + "</strong></div>" +
-        '<div class="mini-row"><span>' + tr("bookingScreens.duration", "Tempoh") + '</span><strong>' + tr("booking.minutes", d.duration_minutes + " minit", { count: d.duration_minutes }) + "</strong></div>" +
+        '<div class="mini-row"><span>' + tr("bookingScreens.duration", "Tempoh") + '</span><strong>' + tr("booking.minutes", (d.duration_minutes || "—") + " minit", { count: d.duration_minutes || 0 }) + "</strong></div>" +
       "</div>";
   }
 

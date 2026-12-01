@@ -378,7 +378,14 @@ class Store:
                                  (idempotency_key, aid, self.now()))
                 conn.commit()
                 self.audit(actor, role, "appointment.create", ref)
+                try:
+                    _d0 = datetime.strptime(str(start_at)[:19], "%Y-%m-%dT%H:%M:%S")
+                    _d1 = datetime.strptime(str(end_at)[:19], "%Y-%m-%dT%H:%M:%S")
+                    _mins = int((_d1 - _d0).total_seconds() // 60)
+                except Exception:
+                    _mins = 0
                 return {"appointment_id": aid, "booking_reference": ref, "patient_reference": patient_reference,
+                        "patient_name": patient_name, "duration_minutes": _mins,
                         "service_code": service_code, "service_name": service_name,
                         "dentist_id": dentist_id, "dentist_name": dentist_name,
                         "resource_id": resource_id, "resource_name": resource_name,
@@ -483,6 +490,20 @@ class Store:
             return [dict(r) for r in conn.execute(sql, args).fetchall()]
         finally:
             conn.close()
+
+    def patient_by_id(self, patient_id):
+        conn = self.connect()
+        try:
+            row = conn.execute(
+                "SELECT patient_id, full_name, identification_lookup, identification_masked, "
+                "phone_number, record_class FROM patients WHERE patient_id = ?", (patient_id,)).fetchone()
+        finally:
+            conn.close()
+        if not row:
+            return None
+        keys = ("patient_id", "full_name", "identification_lookup", "identification_masked",
+                "phone_number", "record_class")
+        return dict(zip(keys, row))
 
     def create_block(self, *, dentist_id=None, resource_id=None, start_at, end_at, reason_category="UNAVAILABLE"):
         if not dentist_id and not resource_id:
