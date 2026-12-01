@@ -17,7 +17,9 @@
     "today": "Today",
     "retry": "Try again",
     "logout": "Sign Out",
-    "optional": "optional"
+    "optional": "optional",
+    "add": "Add",
+    "book": "Book"
   },
   "navigation": {
     "dashboard": "Home",
@@ -107,5 +109,34 @@
     "VALIDATION_ERROR": "Invalid details.",
     "UNAUTHORIZED": "Invalid session. Please sign in again.",
     "CHAIR_UNAVAILABLE": "No chair free at this time."
+  },
+  "screens": {
+    "login": {
+      "title": "Staff Access",
+      "sub": "Local access for controlled testing. The staff key stays on the local server, never in the browser."
+    },
+    "dashboard": "Today",
+    "appointments": "Appointments",
+    "detail": "Appointment details",
+    "calendar": "Calendar",
+    "more": "More",
+    "dentists": "Dentists",
+    "hours": "Working hours",
+    "hoursSub": "Enable days and set the hours. Changes immediately affect the slots offered to patients.",
+    "chairs": "Treatment chairs",
+    "services": "Services",
+    "analytics": "Analytics",
+    "patients": "Patients",
+    "profile": "Patient profile",
+    "sbPatient": "New booking",
+    "sbSlot": "Treatment, dentist & time",
+    "sbConfirm": "Review booking",
+    "blocksDentist": "Leave & absence",
+    "blocksChair": "Chair maintenance"
+  },
+  "steps": {
+    "one": "Step 1 of 3",
+    "two": "Step 2 of 3",
+    "three": "Step 3 of 3"
   }
 }

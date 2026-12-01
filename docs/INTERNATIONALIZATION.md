@@ -51,7 +51,7 @@ node scripts/i18n-check.js
 # RESULT: PASS
 ```
 
-## Coverage — read this honestly
+## Coverage — updated 2026-12-01 11:03
 
 Translated and verified today:
 
@@ -78,3 +78,36 @@ them — each needs a `data-i18n` hook (static HTML) or a `i18n.t(...)` call (ge
 | Translation parity (91 = 91, placeholders match) | PASS |
 | Storage blocked → falls back to ms-MY | code path present (not exercised in a blocked browser) |
 | Booking progress preserved on switch | booking screens not yet translated — NOT TESTED |
+
+
+---
+
+# COVERAGE UPDATE — 2026-12-01 11:03
+
+## Now translated and verified
+
+- **All staff screen headings** (`screens.*`): dashboard, appointments, appointment detail, calendar,
+  more, dentists, working hours, chairs, services, analytics, patients, patient profile, the three
+  staff-booking steps, and both block screens.
+- **Bottom navigation** (Utama / Temujanji / Kalendar / Lagi → Home / Appointments / Calendar / More).
+- **Status chips** on every screen — driven by `statuses.*` and refreshed on a locale switch.
+- Login page, Settings page, patient home (previous increment).
+
+Verified in the browser: `ms-MY` → `en` changes nav, headings and status chips ("Disahkan" →
+"Confirmed") **without leaving the current screen** (`#/dashboard` preserved, no reload, no re-fetch).
+
+## Still untranslated (measured, not estimated)
+
+| File | Hard-coded UI strings left | What they are |
+|---|---|---|
+| `js/staff-app.js` | ~155 | KPI labels, empty states, buttons (Sunting/Nyahaktif/Pilih), sheet titles, toasts, table headers, filters |
+| `js/booking.js` | ~22 | patient booking labels, review rows, validation messages |
+| `js/app.js` | ~20 | header labels, home cards, notices |
+
+`staff.html` has 37 `data-i18n` hooks, `index.html` has 2 — the static shell is done; what remains is
+**generated markup**, which needs `i18n.t()` at the point of rendering (and a re-render on
+`dentaflow:localechange`, already wired).
+
+## Key counts
+
+116 keys per locale, validator PASS, 44 keys referenced by markup.

@@ -17,7 +17,9 @@
     "today": "Hari ini",
     "retry": "Cuba lagi",
     "logout": "Log Keluar",
-    "optional": "pilihan"
+    "optional": "pilihan",
+    "add": "Tambah",
+    "book": "Tempah"
   },
   "navigation": {
     "dashboard": "Utama",
@@ -107,5 +109,34 @@
     "VALIDATION_ERROR": "Maklumat tidak sah.",
     "UNAUTHORIZED": "Sesi tidak sah. Sila log masuk semula.",
     "CHAIR_UNAVAILABLE": "Tiada kerusi kosong pada waktu ini."
+  },
+  "screens": {
+    "login": {
+      "title": "Akses Staf",
+      "sub": "Akses lokal untuk ujian terkawal. Kunci staf disimpan pada pelayan lokal, bukan dalam pelayar."
+    },
+    "dashboard": "Hari ini",
+    "appointments": "Temujanji",
+    "detail": "Butiran temujanji",
+    "calendar": "Kalendar",
+    "more": "Lagi",
+    "dentists": "Doktor",
+    "hours": "Waktu bekerja",
+    "hoursSub": "Aktifkan hari dan tetapkan waktu. Perubahan terus mempengaruhi slot yang ditawarkan kepada pesakit.",
+    "chairs": "Kerusi rawatan",
+    "services": "Perkhidmatan",
+    "analytics": "Analitik",
+    "patients": "Pesakit",
+    "profile": "Profil pesakit",
+    "sbPatient": "Tempahan baharu",
+    "sbSlot": "Rawatan, doktor & masa",
+    "sbConfirm": "Semak tempahan",
+    "blocksDentist": "Cuti & ketidakhadiran",
+    "blocksChair": "Penyelenggaraan kerusi"
+  },
+  "steps": {
+    "one": "Langkah 1/3",
+    "two": "Langkah 2/3",
+    "three": "Langkah 3/3"
   }
 }

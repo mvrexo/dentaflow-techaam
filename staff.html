@@ -39,8 +39,8 @@
         <div class="login-badge" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="10" width="16" height="10" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
         </div>
-        <h2 id="loginTitle">Akses Staf</h2>
-        <p class="screen-sub" style="text-align:center">Akses lokal untuk ujian terkawal. Kunci staf disimpan pada pelayan lokal, bukan dalam pelayar.</p>
+        <h2 id="loginTitle" data-i18n="screens.login.title">Akses Staf</h2>
+        <p class="screen-sub" style="text-align:center" data-i18n="screens.login.sub">Akses lokal untuk ujian terkawal. Kunci staf disimpan pada pelayan lokal, bukan dalam pelayar.</p>
         <div class="filters" data-lang-switch style="justify-content:center;margin:10px 0 4px"></div>
         <p class="tiny login-msg" id="loginMsg">MOD UJIAN LOKAL · data ujian tanpa nama sebenar</p>
         <button class="btn-primary btn-block" type="button" id="loginBtn" style="margin-top:12px" data-i18n="authentication.localEntry">Masuk sebagai staf</button>
@@ -67,7 +67,7 @@
     <!-- ---------- DASHBOARD ---------- -->
     <section class="screen" id="screen-dashboard" data-route="dashboard" aria-labelledby="dashTitle" hidden>
       <div class="screen-head">
-        <h2 id="dashTitle">Hari ini</h2>
+        <h2 id="dashTitle" data-i18n="screens.dashboard">Hari ini</h2>
         <span class="tiny muted" id="dashDate">—</span>
       </div>
       <div class="date-nav" id="dashNav">
@@ -98,7 +98,7 @@
 
     <!-- ---------- APPOINTMENTS ---------- -->
     <section class="screen" id="screen-appointments" data-route="appointments" aria-labelledby="apptTitle" hidden>
-      <div class="screen-head"><h2 id="apptTitle">Temujanji</h2><span class="tiny muted" id="apptCount">—</span></div>
+      <div class="screen-head"><h2 id="apptTitle" data-i18n="screens.appointments">Temujanji</h2><span class="tiny muted" id="apptCount">—</span></div>
       <button class="btn-soft btn-block" type="button" data-start-booking style="margin-bottom:8px">+ Tempahan Baharu</button>
 
       <div class="date-nav" id="apptNav">
@@ -123,13 +123,13 @@
 
     <!-- ---------- DETAIL ---------- -->
     <section class="screen" id="screen-detail" data-route="appointments/detail" aria-labelledby="detailTitle" hidden>
-      <div class="screen-head"><h2 id="detailTitle">Butiran temujanji</h2></div>
+      <div class="screen-head"><h2 id="detailTitle" data-i18n="screens.detail">Butiran temujanji</h2></div>
       <div id="detailBody"></div>
     </section>
 
     <!-- ---------- CALENDAR ---------- -->
     <section class="screen" id="screen-calendar" data-route="calendar" aria-labelledby="calTitle" hidden>
-      <div class="screen-head"><h2 id="calTitle">Kalendar</h2><span class="tiny muted" id="calRange">—</span></div>
+      <div class="screen-head"><h2 id="calTitle" data-i18n="screens.calendar">Kalendar</h2><span class="tiny muted" id="calRange">—</span></div>
       <button class="btn-soft btn-block" type="button" data-start-booking style="margin-bottom:8px">+ Tempahan Baharu</button>
 
       <div class="week-strip" id="weekStrip"></div>
@@ -145,7 +145,7 @@
 
     <!-- ---------- MORE ---------- -->
     <section class="screen" id="screen-more" data-route="more" aria-labelledby="moreTitle" hidden>
-      <div class="screen-head"><h2 id="moreTitle">Lagi</h2></div>
+      <div class="screen-head"><h2 id="moreTitle" data-i18n="screens.more">Lagi</h2></div>
       <div class="more-grid">
         <a class="more-tile glass" href="#/dentists"><strong>Doktor</strong><span id="moreDentists">—</span></a>
         <a class="more-tile glass" href="#/chairs"><strong>Kerusi rawatan</strong><span id="moreChairs">—</span></a>
@@ -160,14 +160,14 @@
 
     <!-- ---------- DENTISTS ---------- -->
     <section class="screen" id="screen-dentists" data-route="dentists" aria-labelledby="dentTitle" hidden>
-      <div class="screen-head"><h2 id="dentTitle">Doktor</h2><button type="button" class="btn-soft" id="addDentist">Tambah</button></div>
+      <div class="screen-head"><h2 id="dentTitle" data-i18n="screens.dentists">Doktor</h2><button type="button" class="btn-soft" id="addDentist" data-i18n="common.add">Tambah</button></div>
       <div id="dentistCards" class="stack"></div>
     </section>
 
     <!-- ---------- DENTIST HOURS ---------- -->
     <section class="screen" id="screen-hours" data-route="dentists/hours" aria-labelledby="hoursTitle" hidden>
-      <div class="screen-head"><h2 id="hoursTitle">Waktu bekerja</h2><span class="tiny muted" id="hoursWho">—</span></div>
-      <p class="screen-sub">Aktifkan hari dan tetapkan waktu. Perubahan terus mempengaruhi slot yang ditawarkan kepada pesakit.</p>
+      <div class="screen-head"><h2 id="hoursTitle" data-i18n="screens.hours">Waktu bekerja</h2><span class="tiny muted" id="hoursWho">—</span></div>
+      <p class="screen-sub" data-i18n="screens.hoursSub">Aktifkan hari dan tetapkan waktu. Perubahan terus mempengaruhi slot yang ditawarkan kepada pesakit.</p>
       <div id="hoursGrid" class="stack"></div>
       <p class="tiny field-msg" id="hoursMsg"></p>
       <div class="screen-actions" style="display:grid;gap:8px;margin-top:10px">
@@ -178,19 +178,19 @@
 
     <!-- ---------- CHAIRS ---------- -->
     <section class="screen" id="screen-chairs" data-route="chairs" aria-labelledby="chairTitle" hidden>
-      <div class="screen-head"><h2 id="chairTitle">Kerusi rawatan</h2><button type="button" class="btn-soft" id="addChair">Tambah</button></div>
+      <div class="screen-head"><h2 id="chairTitle" data-i18n="screens.chairs">Kerusi rawatan</h2><button type="button" class="btn-soft" id="addChair" data-i18n="common.add">Tambah</button></div>
       <div id="chairCards" class="stack"></div>
     </section>
 
     <!-- ---------- SERVICES ---------- -->
     <section class="screen" id="screen-services" data-route="services" aria-labelledby="svcTitle" hidden>
-      <div class="screen-head"><h2 id="svcTitle">Perkhidmatan</h2><button type="button" class="btn-soft" id="addService">Tambah</button></div>
+      <div class="screen-head"><h2 id="svcTitle" data-i18n="screens.services">Perkhidmatan</h2><button type="button" class="btn-soft" id="addService" data-i18n="common.add">Tambah</button></div>
       <div id="serviceCards" class="stack"></div>
     </section>
 
     <!-- ---------- ANALYTICS ---------- -->
     <section class="screen" id="screen-analytics" data-route="analytics" aria-labelledby="anaTitle" hidden>
-      <div class="screen-head"><h2 id="anaTitle">Analitik</h2><span class="tiny muted" id="anaRange">—</span></div>
+      <div class="screen-head"><h2 id="anaTitle" data-i18n="screens.analytics">Analitik</h2><span class="tiny muted" id="anaRange">—</span></div>
       <div class="filters" id="anaFilters">
         <button type="button" class="chip" data-mode="all">Semua data</button>
         <button type="button" class="chip" data-mode="month">Bulan ini</button>
@@ -218,20 +218,20 @@
 
     <!-- ---------- PATIENTS ---------- -->
     <section class="screen" id="screen-patients" data-route="patients" aria-labelledby="patTitle" hidden>
-      <div class="screen-head"><h2 id="patTitle">Pesakit</h2><span class="tiny muted" id="patCount">—</span></div>
+      <div class="screen-head"><h2 id="patTitle" data-i18n="screens.patients">Pesakit</h2><span class="tiny muted" id="patCount">—</span></div>
       <input id="patSearch" type="search" placeholder="Cari nama, ID pesakit atau rujukan tempahan" />
       <div id="patList" class="stack"></div>
     </section>
 
     <!-- ---------- PATIENT PROFILE ---------- -->
     <section class="screen" id="screen-patient" data-route="patients/profile" aria-labelledby="profTitle" hidden>
-      <div class="screen-head"><h2 id="profTitle">Profil pesakit</h2><button class="btn-soft" type="button" id="profBook">Tempah</button></div>
+      <div class="screen-head"><h2 id="profTitle" data-i18n="screens.profile">Profil pesakit</h2><button class="btn-soft" type="button" id="profBook" data-i18n="common.book">Tempah</button></div>
       <div id="profileBody"></div>
     </section>
 
     <!-- ---------- STAFF BOOKING: PATIENT ---------- -->
     <section class="screen" id="screen-sb-patient" data-route="booking/patient" aria-labelledby="sbpTitle" hidden>
-      <div class="screen-head"><h2 id="sbpTitle">Tempahan baharu</h2><span class="tiny muted">Langkah 1/3</span></div>
+      <div class="screen-head"><h2 id="sbpTitle" data-i18n="screens.sbPatient">Tempahan baharu</h2><span class="tiny muted" data-i18n="steps.one">Langkah 1/3</span></div>
       <div class="filters" id="sbMode">
         <button type="button" class="chip is-active" data-mode="existing">Pesakit sedia ada</button>
         <button type="button" class="chip" data-mode="new">Pesakit baharu</button>
@@ -263,7 +263,7 @@
 
     <!-- ---------- STAFF BOOKING: SLOT ---------- -->
     <section class="screen" id="screen-sb-slot" data-route="booking/slot" aria-labelledby="sbsTitle" hidden>
-      <div class="screen-head"><h2 id="sbsTitle">Rawatan, doktor &amp; masa</h2><span class="tiny muted">Langkah 2/3</span></div>
+      <div class="screen-head"><h2 id="sbsTitle" data-i18n="screens.sbSlot">Rawatan, doktor &amp; masa</h2><span class="tiny muted" data-i18n="steps.two">Langkah 2/3</span></div>
       <p class="screen-sub" id="sbPatientLine">—</p>
 
       <div class="filters" id="sbServices"></div>
@@ -279,7 +279,7 @@
 
     <!-- ---------- STAFF BOOKING: CONFIRM ---------- -->
     <section class="screen" id="screen-sb-confirm" data-route="booking/confirm" aria-labelledby="sbcTitle" hidden>
-      <div class="screen-head"><h2 id="sbcTitle">Semak tempahan</h2><span class="tiny muted">Langkah 3/3</span></div>
+      <div class="screen-head"><h2 id="sbcTitle" data-i18n="screens.sbConfirm">Semak tempahan</h2><span class="tiny muted" data-i18n="steps.three">Langkah 3/3</span></div>
       <div id="sbSummary"></div>
       <div id="sbResult"></div>
     </section>
@@ -366,19 +366,19 @@
   <nav class="app-nav" aria-label="Navigasi staf">
     <a href="#/dashboard" data-nav="dashboard">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>
-      Utama
+      <span data-i18n="navigation.dashboard">Utama</span>
     </a>
     <a href="#/appointments" data-nav="appointments">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>
-      Temujanji
+      <span data-i18n="navigation.appointments">Temujanji</span>
     </a>
     <a href="#/calendar" data-nav="calendar">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4M17 3v4M8 12h3M8 16h3M14 12h2"/></svg>
-      Kalendar
+      <span data-i18n="navigation.calendar">Kalendar</span>
     </a>
     <a href="#/more" data-nav="more">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
-      Lagi
+      <span data-i18n="navigation.more">Lagi</span>
     </a>
   </nav>
 </div>
@@ -392,9 +392,9 @@
   </div>
 </div>
 
+<script src="js/i18n.js"></script>
 <script src="js/api.js"></script>
 <script src="js/staff-app.js"></script>
-  <script src="js/i18n.js"></script>
-  <script src="js/i18n-ui.js"></script>
+<script src="js/i18n-ui.js"></script>
 </body>
 </html>

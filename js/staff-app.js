@@ -18,6 +18,30 @@
     CANCELLED: "Batal",
     NO_SHOW: "Tidak hadir"
   };
+  // status labels come from the locale dictionary; the object stays as the fallback
+  const BASE_LABEL = Object.assign({}, LABEL);
+  function localizeStatusLabels() {
+    if (!window.i18n) return;
+    Object.keys(BASE_LABEL).forEach((code) => {
+      const translated = i18n.t("statuses." + code);
+      LABEL[code] = translated && translated !== "statuses." + code ? translated : BASE_LABEL[code];
+    });
+  }
+  function onLocaleChanged() {
+    localizeStatusLabels();
+    if (authed && state.route && state.route !== "login") {
+      go(state.route, { silent: true });   // re-render the current screen from state, never reload
+    }
+  }
+  document.addEventListener("dentaflow:localechange", onLocaleChanged);
+  document.addEventListener("dentaflow:i18ndready", () => {
+    localizeStatusLabels();
+    if (authed && state.route && state.route !== "login") go(state.route, { silent: true });
+  });
+  if (window.i18n) {
+    i18n.init().then(localizeStatusLabels).catch(localizeStatusLabels);
+  }
+
   const CHIP = {
     PENDING_CONFIRMATION: "chip--pending",
     CONFIRMED: "chip--confirmed",
