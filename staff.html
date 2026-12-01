@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>DentaFlow — Papan Staf</title>
+<meta name="theme-color" content="#EAF8F5" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="css/tokens.css" />
+<link rel="stylesheet" href="css/app.css" />
+<link rel="stylesheet" href="css/premium.css" />
+<link rel="stylesheet" href="css/shell.css" />
+<link rel="stylesheet" href="css/staff.css" />
+</head>
+<body class="app-body">
+
+<div class="phone" id="phone">
+
+  <header class="app-header">
+    <button class="hdr-back" type="button" id="hdrBack" aria-label="Kembali" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+    </button>
+    <div class="hdr-title">
+      <div class="hdr-eyebrow" id="hdrEyebrow">DentaFlow by TECHaAM</div>
+      <h1 id="hdrTitle">Papan Staf</h1>
+    </div>
+    <div class="hdr-right">
+      <span class="hdr-live" id="hdrLive" title="Status backend"><span class="dot"></span> Live</span>
+    </div>
+  </header>
+
+  <main class="screens" id="screens">
+
+    <!-- ---------- LOGIN ---------- -->
+    <section class="screen" id="screen-login" data-route="login" aria-labelledby="loginTitle">
+      <div class="login-wrap">
+        <div class="login-badge" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="10" width="16" height="10" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+        </div>
+        <h2 id="loginTitle">Akses Staf</h2>
+        <p class="screen-sub" style="text-align:center">Akses lokal untuk ujian terkawal. Kunci staf disimpan pada pelayan lokal, bukan dalam pelayar.</p>
+        <p class="tiny login-msg" id="loginMsg">MOD UJIAN LOKAL · data ujian tanpa nama sebenar</p>
+        <button class="btn-primary btn-block" type="button" id="loginBtn" style="margin-top:12px">Masuk sebagai staf</button>
+
+        <form id="loginForm" hidden style="margin-top:12px;text-align:left" autocomplete="on">
+          <div class="field">
+            <label class="tiny muted" for="loginUser">Nama pengguna</label>
+            <div class="input-wrap"><input id="loginUser" type="text" name="username" autocomplete="username" maxlength="64" placeholder="cth: nama.anda" /></div>
+          </div>
+          <div class="field" style="margin-top:8px">
+            <label class="tiny muted" for="loginPass">Kata laluan</label>
+            <div class="input-wrap" style="display:flex;gap:8px;align-items:center">
+              <input id="loginPass" type="password" name="password" autocomplete="current-password" maxlength="128" placeholder="••••••••" style="flex:1" />
+              <button class="btn-ghost" type="button" id="loginPassToggle" aria-label="Tunjuk kata laluan" style="padding:6px 10px">Lihat</button>
+            </div>
+          </div>
+          <button class="btn-primary btn-block" type="submit" id="loginSubmit" style="margin-top:12px">Log masuk</button>
+          <p class="tiny field-msg" id="loginErr" role="alert"></p>
+        </form>
+        <input id="keyInput" type="hidden" value="" /><a class="btn btn-ghost btn-block" href="index.html" style="margin-top:8px;text-decoration:none">Halaman pesakit</a>
+      </div>
+    </section>
+
+    <!-- ---------- DASHBOARD ---------- -->
+    <section class="screen" id="screen-dashboard" data-route="dashboard" aria-labelledby="dashTitle" hidden>
+      <div class="screen-head">
+        <h2 id="dashTitle">Hari ini</h2>
+        <span class="tiny muted" id="dashDate">—</span>
+      </div>
+      <div class="date-nav" id="dashNav">
+        <button type="button" data-step="-1" aria-label="Hari sebelum">‹</button>
+        <button type="button" data-step="0">Hari ini</button>
+        <button type="button" data-step="1" aria-label="Hari seterusnya">›</button>
+      </div>
+
+      <section class="kpis" id="dashKpis">
+        <article class="kpi"><span>Jumlah</span><strong id="kTotal">—</strong></article>
+        <article class="kpi"><span>Disahkan</span><strong id="kConfirmed">—</strong></article>
+        <article class="kpi"><span>Dalam rawatan</span><strong id="kActive">—</strong></article>
+        <article class="kpi"><span>Selesai</span><strong id="kDone">—</strong></article>
+      </section>
+
+      <div class="card glass util-card">
+        <div class="util-head">
+          <div class="eyebrow">Penggunaan kerusi</div>
+          <div><strong id="utilPct">—</strong> <span class="tiny muted" id="utilNote"></span></div>
+        </div>
+        <div class="util-bar"><span id="utilFill"></span></div>
+      </div>
+
+      <button class="btn-primary btn-block" type="button" id="sbStart" style="margin:6px 0 4px">+ Tempahan Baharu</button>
+      <div class="section-head" style="margin:16px 0 8px"><h3>Temujanji</h3><a href="#/appointments" class="tiny">Semua →</a></div>
+      <div id="dashList" class="stack"></div>
+    </section>
+
+    <!-- ---------- APPOINTMENTS ---------- -->
+    <section class="screen" id="screen-appointments" data-route="appointments" aria-labelledby="apptTitle" hidden>
+      <div class="screen-head"><h2 id="apptTitle">Temujanji</h2><span class="tiny muted" id="apptCount">—</span></div>
+      <button class="btn-soft btn-block" type="button" data-start-booking style="margin-bottom:8px">+ Tempahan Baharu</button>
+
+      <div class="date-nav" id="apptNav">
+        <button type="button" data-step="-1" aria-label="Hari sebelum">‹</button>
+        <button type="button" data-step="0">Hari ini</button>
+        <button type="button" data-step="1" aria-label="Hari seterusnya">›</button>
+      </div>
+
+      <div class="filters" id="apptFilters">
+        <button type="button" class="chip" data-status="">Semua</button>
+        <button type="button" class="chip" data-status="CONFIRMED">Disahkan</button>
+        <button type="button" class="chip" data-status="CHECKED_IN">Daftar masuk</button>
+        <button type="button" class="chip" data-status="IN_PROGRESS">Rawatan</button>
+        <button type="button" class="chip" data-status="COMPLETED">Selesai</button>
+        <button type="button" class="chip" data-status="CANCELLED">Batal</button>
+      </div>
+
+      <input id="apptSearch" type="search" placeholder="Cari rujukan atau pesakit (DF-…, P001)" />
+
+      <div id="apptList" class="stack"></div>
+    </section>
+
+    <!-- ---------- DETAIL ---------- -->
+    <section class="screen" id="screen-detail" data-route="appointments/detail" aria-labelledby="detailTitle" hidden>
+      <div class="screen-head"><h2 id="detailTitle">Butiran temujanji</h2></div>
+      <div id="detailBody"></div>
+    </section>
+
+    <!-- ---------- CALENDAR ---------- -->
+    <section class="screen" id="screen-calendar" data-route="calendar" aria-labelledby="calTitle" hidden>
+      <div class="screen-head"><h2 id="calTitle">Kalendar</h2><span class="tiny muted" id="calRange">—</span></div>
+      <button class="btn-soft btn-block" type="button" data-start-booking style="margin-bottom:8px">+ Tempahan Baharu</button>
+
+      <div class="week-strip" id="weekStrip"></div>
+
+      <div class="cal-tools">
+        <button type="button" class="chip" id="calPrevWeek">‹ Minggu</button>
+        <select id="calDentist" aria-label="Tapis doktor"><option value="">Semua doktor</option></select>
+        <button type="button" class="chip" id="calNextWeek">Minggu ›</button>
+      </div>
+
+      <div id="calAgenda" class="stack"></div>
+    </section>
+
+    <!-- ---------- MORE ---------- -->
+    <section class="screen" id="screen-more" data-route="more" aria-labelledby="moreTitle" hidden>
+      <div class="screen-head"><h2 id="moreTitle">Lagi</h2></div>
+      <div class="more-grid">
+        <a class="more-tile glass" href="#/dentists"><strong>Doktor</strong><span id="moreDentists">—</span></a>
+        <a class="more-tile glass" href="#/chairs"><strong>Kerusi rawatan</strong><span id="moreChairs">—</span></a>
+        <a class="more-tile glass" href="#/services"><strong>Perkhidmatan</strong><span id="moreServices">—</span></a>
+        <a class="more-tile glass" href="#/patients"><strong>Pesakit</strong><span id="morePatients">—</span></a>
+        <a class="more-tile glass" href="#/analytics"><strong>Analitik</strong><span>Prestasi klinik</span></a>
+        <a class="more-tile glass" href="#/settings"><strong>Tetapan</strong><span>Sesi &amp; sistem</span></a>
+        <a class="more-tile glass" href="index.html"><strong>Halaman pesakit</strong><span>Buka app pesakit</span></a>
+      </div>
+      <button class="btn-ghost btn-block" type="button" id="logoutBtn" style="margin-top:14px;color:var(--error)">Log keluar</button>
+    </section>
+
+    <!-- ---------- DENTISTS ---------- -->
+    <section class="screen" id="screen-dentists" data-route="dentists" aria-labelledby="dentTitle" hidden>
+      <div class="screen-head"><h2 id="dentTitle">Doktor</h2><button type="button" class="btn-soft" id="addDentist">Tambah</button></div>
+      <div id="dentistCards" class="stack"></div>
+    </section>
+
+    <!-- ---------- DENTIST HOURS ---------- -->
+    <section class="screen" id="screen-hours" data-route="dentists/hours" aria-labelledby="hoursTitle" hidden>
+      <div class="screen-head"><h2 id="hoursTitle">Waktu bekerja</h2><span class="tiny muted" id="hoursWho">—</span></div>
+      <p class="screen-sub">Aktifkan hari dan tetapkan waktu. Perubahan terus mempengaruhi slot yang ditawarkan kepada pesakit.</p>
+      <div id="hoursGrid" class="stack"></div>
+      <p class="tiny field-msg" id="hoursMsg"></p>
+      <div class="screen-actions" style="display:grid;gap:8px;margin-top:10px">
+        <button class="btn-primary btn-block" type="button" id="hoursSave">Simpan jadual</button>
+        <button class="btn-ghost btn-block" type="button" id="hoursReset">Batal perubahan</button>
+      </div>
+    </section>
+
+    <!-- ---------- CHAIRS ---------- -->
+    <section class="screen" id="screen-chairs" data-route="chairs" aria-labelledby="chairTitle" hidden>
+      <div class="screen-head"><h2 id="chairTitle">Kerusi rawatan</h2><button type="button" class="btn-soft" id="addChair">Tambah</button></div>
+      <div id="chairCards" class="stack"></div>
+    </section>
+
+    <!-- ---------- SERVICES ---------- -->
+    <section class="screen" id="screen-services" data-route="services" aria-labelledby="svcTitle" hidden>
+      <div class="screen-head"><h2 id="svcTitle">Perkhidmatan</h2><button type="button" class="btn-soft" id="addService">Tambah</button></div>
+      <div id="serviceCards" class="stack"></div>
+    </section>
+
+    <!-- ---------- ANALYTICS ---------- -->
+    <section class="screen" id="screen-analytics" data-route="analytics" aria-labelledby="anaTitle" hidden>
+      <div class="screen-head"><h2 id="anaTitle">Analitik</h2><span class="tiny muted" id="anaRange">—</span></div>
+      <div class="filters" id="anaFilters">
+        <button type="button" class="chip" data-mode="all">Semua data</button>
+        <button type="button" class="chip" data-mode="month">Bulan ini</button>
+        <button type="button" class="chip" data-mode="30">30 hari</button>
+        <button type="button" class="chip" data-mode="7">7 hari</button>
+      </div>
+      <div class="filters" id="anaClassFilters" style="margin-top:8px">
+        <button type="button" class="chip is-active" data-class="ALL">Semua kelas</button>
+        <button type="button" class="chip" data-class="OPERATIONAL">Operasi</button>
+        <button type="button" class="chip" data-class="TEST">Ujian</button>
+        <button type="button" class="chip" data-class="UNKNOWN">Tidak diketahui</button>
+      </div>
+      <p class="tiny muted" id="anaClassNote" style="margin:6px 0 0">—</p>
+      <section class="kpis" id="anaKpis">
+        <article class="kpi"><span>Jumlah</span><strong id="aTotal">—</strong></article>
+        <article class="kpi"><span>Selesai</span><strong id="aDone">—</strong></article>
+        <article class="kpi"><span>Batal</span><strong id="aCancel">—</strong></article>
+        <article class="kpi"><span>Tidak hadir</span><strong id="aNoShow">—</strong></article>
+      </section>
+      <div class="card glass"><div class="eyebrow">Mengikut perkhidmatan</div><div id="anaServices" class="bars"></div></div>
+      <div class="card glass" style="margin-top:10px"><div class="eyebrow">Mengikut doktor</div><div id="anaDentists" class="bars"></div></div>
+      <div class="card glass" style="margin-top:10px"><div class="eyebrow">Mengikut jam</div><div id="anaHours" class="bars"></div></div>
+      <p class="tiny muted" id="anaNote" style="margin-top:10px">—</p>
+    </section>
+
+    <!-- ---------- PATIENTS ---------- -->
+    <section class="screen" id="screen-patients" data-route="patients" aria-labelledby="patTitle" hidden>
+      <div class="screen-head"><h2 id="patTitle">Pesakit</h2><span class="tiny muted" id="patCount">—</span></div>
+      <input id="patSearch" type="search" placeholder="Cari nama, ID pesakit atau rujukan tempahan" />
+      <div id="patList" class="stack"></div>
+    </section>
+
+    <!-- ---------- PATIENT PROFILE ---------- -->
+    <section class="screen" id="screen-patient" data-route="patients/profile" aria-labelledby="profTitle" hidden>
+      <div class="screen-head"><h2 id="profTitle">Profil pesakit</h2><button class="btn-soft" type="button" id="profBook">Tempah</button></div>
+      <div id="profileBody"></div>
+    </section>
+
+    <!-- ---------- STAFF BOOKING: PATIENT ---------- -->
+    <section class="screen" id="screen-sb-patient" data-route="booking/patient" aria-labelledby="sbpTitle" hidden>
+      <div class="screen-head"><h2 id="sbpTitle">Tempahan baharu</h2><span class="tiny muted">Langkah 1/3</span></div>
+      <div class="filters" id="sbMode">
+        <button type="button" class="chip is-active" data-mode="existing">Pesakit sedia ada</button>
+        <button type="button" class="chip" data-mode="new">Pesakit baharu</button>
+      </div>
+
+      <div id="sbExisting">
+        <input id="sbPatientSearch" type="search" placeholder="Cari nama atau ID pesakit" />
+        <div id="sbPatientList" class="stack"></div>
+      </div>
+
+      <div id="sbNew" hidden>
+        <div class="field">
+          <label class="tiny muted" for="sbName">Nama Penuh</label>
+          <div class="input-wrap"><input id="sbName" type="text" maxlength="120" placeholder="Contoh: Ahmad Bin Ali" /></div>
+        </div>
+        <div class="field" style="margin-top:10px">
+          <label class="tiny muted" for="sbIc">No. Kad Pengenalan</label>
+          <div class="input-wrap"><input id="sbIc" type="text" inputmode="numeric" maxlength="14" placeholder="XXXXXX-XX-XXXX" /></div>
+          <p class="tiny field-msg" id="sbIcMsg">Format: XXXXXX-XX-XXXX</p>
+        </div>
+        <div class="field" style="margin-top:10px">
+          <label class="tiny muted" for="sbPhone">Nombor Telefon</label>
+          <div class="input-wrap"><input id="sbPhone" type="tel" inputmode="tel" maxlength="16" placeholder="012-345 6789" /></div>
+          <p class="tiny field-msg" id="sbPhoneMsg">Kod +60 digunakan automatik.</p>
+        </div>
+        <button class="btn-soft btn-block" type="button" id="sbRegister" style="margin-top:6px">Daftar &amp; teruskan</button>
+      </div>
+    </section>
+
+    <!-- ---------- STAFF BOOKING: SLOT ---------- -->
+    <section class="screen" id="screen-sb-slot" data-route="booking/slot" aria-labelledby="sbsTitle" hidden>
+      <div class="screen-head"><h2 id="sbsTitle">Rawatan, doktor &amp; masa</h2><span class="tiny muted">Langkah 2/3</span></div>
+      <p class="screen-sub" id="sbPatientLine">—</p>
+
+      <div class="filters" id="sbServices"></div>
+
+      <div class="cal-tools" style="margin-top:6px">
+        <select id="sbDentist" aria-label="Doktor"><option value="">Mana-mana doktor</option></select>
+      </div>
+
+      <div class="week-strip" id="sbDays"></div>
+      <p class="tiny muted" id="sbSlotCount" style="margin:2px 0 8px">—</p>
+      <div class="slots" id="sbSlots"></div>
+    </section>
+
+    <!-- ---------- STAFF BOOKING: CONFIRM ---------- -->
+    <section class="screen" id="screen-sb-confirm" data-route="booking/confirm" aria-labelledby="sbcTitle" hidden>
+      <div class="screen-head"><h2 id="sbcTitle">Semak tempahan</h2><span class="tiny muted">Langkah 3/3</span></div>
+      <div id="sbSummary"></div>
+      <div id="sbResult"></div>
+    </section>
+
+    <!-- ---------- BLOCKS: dentist leave / chair downtime ---------- -->
+    <section class="screen" id="screen-blocks" data-route="blocks" aria-labelledby="blkTitle" hidden>
+      <div class="screen-head"><h2 id="blkTitle">—</h2><span class="tiny muted" id="blkChip">—</span></div>
+      <p class="screen-sub" id="blkWho">—</p>
+
+      <article class="card glass" style="padding:14px">
+        <div class="mini-row"><span>Sepanjang hari</span>
+          <label class="switch"><input type="checkbox" id="blkFullDay" checked><span></span></label>
+        </div>
+        <div class="field" style="margin-top:8px">
+          <label class="tiny muted" for="blkStartDate">Tarikh mula</label>
+          <input id="blkStartDate" type="date">
+        </div>
+        <div class="field" id="blkStartTimeWrap" style="margin-top:8px" hidden>
+          <label class="tiny muted" for="blkStartTime">Masa mula</label>
+          <input id="blkStartTime" type="time" value="09:00">
+        </div>
+        <div class="field" style="margin-top:8px">
+          <label class="tiny muted" for="blkEndDate">Tarikh tamat</label>
+          <input id="blkEndDate" type="date">
+        </div>
+        <div class="field" id="blkEndTimeWrap" style="margin-top:8px" hidden>
+          <label class="tiny muted" for="blkEndTime">Masa tamat</label>
+          <input id="blkEndTime" type="time" value="17:00">
+        </div>
+        <div class="field" style="margin-top:8px">
+          <label class="tiny muted" for="blkReason">Sebab</label>
+          <select id="blkReason">
+            <option value="LEAVE">Cuti / ketidakhadiran</option>
+            <option value="MAINTENANCE">Penyelenggaraan</option>
+            <option value="UNAVAILABLE">Tidak tersedia</option>
+          </select>
+        </div>
+        <button class="btn-primary btn-block" type="button" id="blkSave" style="margin-top:10px">Simpan</button>
+        <p class="tiny field-msg" id="blkMsg"></p>
+      </article>
+
+      <div id="blkConflict"></div>
+      <div class="section-head" style="margin:16px 0 8px"><h3>Rekod</h3><span class="tiny muted" id="blkCount">—</span></div>
+      <div id="blkList" class="stack"></div>
+    </section>
+
+    <!-- ---------- SETTINGS ---------- -->
+    <section class="screen" id="screen-settings" data-route="settings" aria-labelledby="setTitle" hidden>
+      <div class="screen-head"><h2 id="setTitle">Tetapan</h2></div>
+      <div class="card glass" id="settingsCard"><p class="tiny muted">Memuatkan…</p></div>
+      <article class="card glass" id="settingsForm" style="padding:14px;margin-top:10px">
+        <div class="eyebrow">Waktu operasi &amp; tempahan</div>
+        <div class="field" style="margin-top:8px">
+          <label class="tiny muted" for="setOpen">Waktu buka</label>
+          <input id="setOpen" type="time" value="09:00">
+        </div>
+        <div class="field" style="margin-top:8px">
+          <label class="tiny muted" for="setClose">Waktu tutup</label>
+          <input id="setClose" type="time" value="17:00">
+        </div>
+        <div class="field" style="margin-top:8px">
+          <label class="tiny muted" for="setInc">Selang slot (minit)</label>
+          <input id="setInc" type="number" min="1" max="60" value="5">
+        </div>
+        <div class="field" style="margin-top:8px">
+          <label class="tiny muted" for="setAdv">Had tempahan awal (hari)</label>
+          <input id="setAdv" type="number" min="1" max="365" value="60">
+        </div>
+        <button class="btn-primary btn-block" type="button" id="setSave" style="margin-top:10px">Simpan tetapan</button>
+        <p class="tiny field-msg" id="setMsg"></p>
+      </article>
+      <button class="btn-ghost btn-block" type="button" id="logoutBtn2" style="margin-top:14px;color:var(--error)">Log keluar</button>
+    </section>
+  </main>
+
+  <nav class="app-nav" aria-label="Navigasi staf">
+    <a href="#/dashboard" data-nav="dashboard">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>
+      Utama
+    </a>
+    <a href="#/appointments" data-nav="appointments">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>
+      Temujanji
+    </a>
+    <a href="#/calendar" data-nav="calendar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4M17 3v4M8 12h3M8 16h3M14 12h2"/></svg>
+      Kalendar
+    </a>
+    <a href="#/more" data-nav="more">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
+      Lagi
+    </a>
+  </nav>
+</div>
+
+<div class="sheet" id="sheet" hidden>
+  <div class="sheet-panel glass" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="sheet-head"><h3 id="sheetTitle">Sunting</h3><button type="button" id="sheetClose" aria-label="Tutup">✕</button></div>
+    <div id="sheetBody"></div>
+    <button class="btn-primary btn-block" type="button" id="sheetSave" style="margin-top:12px">Simpan</button>
+    <p class="tiny" id="sheetMsg" style="text-align:center;margin:8px 0 0"></p>
+  </div>
+</div>
+
+<script src="js/api.js"></script>
+<script src="js/staff-app.js"></script>
+</body>
+</html>

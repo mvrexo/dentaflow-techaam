@@ -1,0 +1,25 @@
+# secrets and local state — never commit
+.local-secrets.json
+.env
+.env.*
+!.env.example
+staff.db
+staff_prod.db
+dentalflow.db
+dentalflow_prod.db
+*.db-wal
+*.db-shm
+audit.log
+serve.log
+ck*.txt
+
+# local artefacts
+techaam-dental-backups/
+*.zip
+__pycache__/
+.venv/
+venv/
+.vercel/
+node_modules/
+.DS_Store
+Thumbs.db

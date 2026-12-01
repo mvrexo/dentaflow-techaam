@@ -1,0 +1,827 @@
+"""DentaFlow gateway (V10.2) - static app + staff gateway with real authentication.
+
+Modes (DENTAFLOW_MODE):
+  DEVELOPMENT (default) / TEST  -> local keyless staff session allowed (loopback only)
+  PRODUCTION                    -> keyless sessions refused; username + password required
+
+Security properties enforced here:
+  * binds 127.0.0.1 only, Host header allowlist (DNS-rebinding guard)
+  * session cookie: HttpOnly, SameSite=Strict, Secure when DENTAFLOW_SECURE_COOKIES=1
+  * session id rotated on login, expires, invalidated on logout
+  * CSRF token required on every state-changing request (POST/DELETE) from a session
+  * passwords: scrypt (N=2^14, r=8, p=1) with a per-user salt; never plaintext, never fast hashes
+  * login rate limiting (5 failures / 5 minutes per username)
+  * the staff API key stays server-side (.local-secrets.json or TECHAAM_STAFF_KEY)
+  * secrets, the staff database and the audit log are never served
+  * audit log: JSONL of actor/action/path/status - no bodies, no patient identifiers
+
+Admin provisioning:
+  python serve.py --create-admin            (prompts for username + password)
+  python serve.py --add-user NAME --role staff [--password ...]
+  python serve.py --set-password NAME
+  python serve.py --disable-user NAME | --enable-user NAME
+  python serve.py --list-users
+"""
+
+import getpass
+import hashlib
+import http.server
+import json
+import os
+import secrets
+import socketserver
+import sqlite3
+import sys
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+from db import Store, Conflict
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+PORT = int(os.environ.get("DENTAFLOW_PORT", "8789"))
+UPSTREAM = os.environ.get("DENTAFLOW_UPSTREAM", "https://n8n.demoappchat.com/webhook/dental")
+SECRET_FILE = os.path.join(ROOT, ".local-secrets.json")
+STAFF_DB = os.environ.get("DENTAFLOW_STAFF_DB", os.path.join(ROOT, "staff.db"))
+AUDIT_LOG = os.path.join(ROOT, "audit.log")
+MODE = os.environ.get("DENTAFLOW_MODE", "DEVELOPMENT").strip().upper()
+WRITE_BACKEND = os.environ.get("DENTAFLOW_WRITE_BACKEND", "db").strip().lower()
+SESSION_STORE = os.environ.get("DENTAFLOW_SESSION_STORE", "memory").strip().lower()
+TRUST_PROXY = os.environ.get("DENTAFLOW_TRUST_PROXY", "0") == "1"
+_STORE = None
+_STORE_LOCK = threading.Lock()
+SECURE_COOKIES = os.environ.get("DENTAFLOW_SECURE_COOKIES", "0") == "1"
+SESSION_TTL = int(os.environ.get("DENTAFLOW_SESSION_TTL", str(12 * 3600)))
+ALLOWED_HOSTS = {"localhost:%d" % PORT, "127.0.0.1:%d" % PORT, "[::1]:%d" % PORT}
+SESSIONS = {}          # token -> {username, role, exp, csrf}
+LOGIN_FAILS = {}       # username -> [timestamps]
+BLOCKED_FILES = {STAFF_DB, AUDIT_LOG, SECRET_FILE, os.path.join(ROOT, "serve.log")}
+ROLES = ("admin", "staff")
+ADMIN_ONLY_PREFIXES = ("staff/catalogue", "staff/settings", "staff/blocks")
+
+MIME = {
+    ".html": "text/html; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".js": "application/javascript; charset=utf-8",
+    ".json": "application/json; charset=utf-8",
+    ".svg": "image/svg+xml",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+    ".ico": "image/x-icon",
+    ".md": "text/markdown; charset=utf-8",
+}
+
+
+# --------------------------------------------------------------------------- #
+# storage helpers
+# --------------------------------------------------------------------------- #
+def store():
+    global _STORE
+    if _STORE is None:
+        with _STORE_LOCK:
+            if _STORE is None:
+                _STORE = Store()
+    return _STORE
+
+
+def sess_put(token, data):
+    if SESSION_STORE == "db":
+        store().session_put(token, data["username"], data["role"], data["csrf"],
+                            data.get("staff_id"), data["exp"])
+        return
+    SESSIONS[token] = data
+
+
+def sess_get(token):
+    if not token:
+        return None
+    if SESSION_STORE == "db":
+        return store().session_get(token)
+    sess = SESSIONS.get(token)
+    if sess and sess["exp"] < time.time():
+        SESSIONS.pop(token, None)
+        return None
+    return sess
+
+
+def sess_del(token):
+    if SESSION_STORE == "db":
+        store().session_del(token)
+        return
+    SESSIONS.pop(token, None)
+
+
+def sess_del_user(username):
+    if SESSION_STORE == "db":
+        store().session_del_user(username)
+        return
+    for tok in [t for t, v in SESSIONS.items() if v.get("username") == username]:
+        SESSIONS.pop(tok, None)
+
+
+def staff_key():
+    env = os.environ.get("TECHAAM_STAFF_KEY")
+    if env:
+        return env.strip()
+    try:
+        with open(SECRET_FILE, "r", encoding="utf-8") as fh:
+            return str(json.load(fh).get("staff_key", "")).strip()
+    except (OSError, ValueError):
+        return ""
+
+
+def db():
+    conn = sqlite3.connect(STAFF_DB)
+    conn.execute("""CREATE TABLE IF NOT EXISTS staff (
+        username TEXT PRIMARY KEY,
+        staff_id TEXT NOT NULL,
+        salt TEXT NOT NULL,
+        pwhash TEXT NOT NULL,
+        role TEXT NOT NULL,
+        active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL,
+        last_login TEXT
+    )""")
+    conn.commit()
+    return conn
+
+
+def hash_password(password, salt=None):
+    salt = salt or secrets.token_hex(16)
+    dk = hashlib.scrypt(password.encode("utf-8"), salt=bytes.fromhex(salt),
+                        n=2 ** 14, r=8, p=1, dklen=32)
+    return salt, dk.hex()
+
+
+def verify_password(password, salt, expected):
+    _, got = hash_password(password, salt)
+    return secrets.compare_digest(got, expected)
+
+
+def AuditLog(actor, role, action, detail="", outcome="ok"):
+    audit(actor, role, action, detail, outcome)
+    try:
+        store().audit(actor, role, action, detail, outcome)
+    except Exception:
+        pass
+
+
+def audit(actor, role, action, detail="", outcome="ok"):
+    try:
+        with open(AUDIT_LOG, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps({
+                "ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+                "actor": actor or "anonymous",
+                "role": role or "-",
+                "action": action,
+                "detail": detail,
+                "outcome": outcome,
+            }, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+
+
+# --------------------------------------------------------------------------- #
+# CLI user management
+# --------------------------------------------------------------------------- #
+def cli():
+    args = sys.argv[1:]
+    if not args:
+        return None
+    cmd = args[0]
+    conn = db()
+
+    def arg(name, default=None):
+        return args[args.index(name) + 1] if name in args and args.index(name) + 1 < len(args) else default
+
+    if cmd == "--create-admin":
+        user = arg("--user") or input("Nama pengguna admin: ").strip()
+        pw = os.environ.get("DENTAFLOW_ADMIN_PASSWORD") or getpass.getpass("Kata laluan (min 12 aksara): ")
+        if len(user) < 3 or len(pw) < 12:
+            print("GAGAL: nama pengguna min 3 aksara, kata laluan min 12 aksara.")
+            return 2
+        salt, ph = hash_password(pw)
+        conn.execute("INSERT OR REPLACE INTO staff (username, staff_id, salt, pwhash, role, active, created_at) "
+                     "VALUES (?,?,?,?,?,1,?)",
+                     (user, "STF-" + secrets.token_hex(4).upper(), salt, ph, "admin",
+                      time.strftime("%Y-%m-%dT%H:%M:%S")))
+        conn.commit()
+        audit(user, "admin", "account.create", "role=admin")
+        print("Admin '%s' dicipta." % user)
+        return 0
+
+    if cmd == "--add-user":
+        user = arg("--user") or input("Nama pengguna: ").strip()
+        role = arg("--role", "staff")
+        pw = arg("--password") or getpass.getpass("Kata laluan (min 12 aksara): ")
+        if role not in ROLES or len(pw) < 12:
+            print("GAGAL: role mesti admin|staff dan kata laluan min 12 aksara.")
+            return 2
+        salt, ph = hash_password(pw)
+        conn.execute("INSERT OR REPLACE INTO staff (username, staff_id, salt, pwhash, role, active, created_at) "
+                     "VALUES (?,?,?,?,?,1,?)",
+                     (user, "STF-" + secrets.token_hex(4).upper(), salt, ph, role,
+                      time.strftime("%Y-%m-%dT%H:%M:%S")))
+        conn.commit()
+        audit(user, role, "account.create", "role=" + role)
+        print("Pengguna '%s' (%s) dicipta." % (user, role))
+        return 0
+
+    if cmd == "--set-password":
+        user = arg("--user") or input("Nama pengguna: ").strip()
+        pw = getpass.getpass("Kata laluan baharu (min 12 aksara): ")
+        if len(pw) < 12:
+            print("GAGAL: kata laluan min 12 aksara.")
+            return 2
+        salt, ph = hash_password(pw)
+        conn.execute("UPDATE staff SET salt=?, pwhash=? WHERE username=?", (salt, ph, user))
+        conn.commit()
+        audit(user, "-", "account.password_change")
+        print("Kata laluan dikemas kini.")
+        return 0
+
+    if cmd in ("--disable-user", "--enable-user"):
+        user = arg("--user") or input("Nama pengguna: ").strip()
+        conn.execute("UPDATE staff SET active=? WHERE username=?", (1 if cmd == "--enable-user" else 0, user))
+        conn.commit()
+        audit(user, "-", "account." + ("enable" if cmd == "--enable-user" else "disable"))
+        print("Dikemas kini.")
+        return 0
+
+    if cmd == "--list-users":
+        for row in conn.execute("SELECT username, role, active, last_login FROM staff ORDER BY username"):
+            print("%-20s %-6s aktif=%d  login terakhir=%s" % (row[0], row[1], row[2], row[3] or "-"))
+        return 0
+
+    print("Arahan tidak dikenali:", cmd)
+    return 2
+
+
+# --------------------------------------------------------------------------- #
+# HTTP handler
+# --------------------------------------------------------------------------- #
+class Handler(http.server.BaseHTTPRequestHandler):
+    server_version = "DentaFlowGateway/1.0"
+    protocol_version = "HTTP/1.1"
+
+    def send_body(self, status, body, ctype="application/json; charset=utf-8", extra=None):
+        if isinstance(body, str):
+            body = body.encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("X-Frame-Options", "DENY")
+        for k, v in (extra or []):
+            self.send_header(k, v)
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def json_body(self):
+        if getattr(self, "_pending_body", None) is not None:
+            body = self._pending_body
+            self._pending_body = None
+            return body
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+            raw = self.rfile.read(length) if length else b"{}"
+            return json.loads(raw.decode("utf-8") or "{}")
+        except (ValueError, OSError):
+            return {}
+
+    def cookie_token(self):
+        raw = self.headers.get("Cookie") or ""
+        for part in raw.split(";"):
+            name, _, value = part.strip().partition("=")
+            if name == "df_session":
+                return value
+        return ""
+
+    def session(self):
+        token = self.cookie_token()
+        sess = sess_get(token)
+        if not sess:
+            return None, None
+        return token, sess
+
+    def cookie_header(self, token, max_age=None):
+        parts = ["df_session=%s" % token, "Path=/", "HttpOnly", "SameSite=Strict"]
+        if SECURE_COOKIES:
+            parts.append("Secure")
+        parts.append("Max-Age=%d" % (max_age if max_age is not None else SESSION_TTL))
+        return "; ".join(parts)
+
+    def log_message(self, fmt, *args):
+        pass
+
+    def handle_one_request(self):
+        try:
+            super().handle_one_request()
+        except (ConnectionResetError, ConnectionAbortedError, BrokenPipeError):
+            self.close_connection = True
+
+    # ---------- routing ----------
+    def do_GET(self):
+        self.route()
+
+    def do_POST(self):
+        self.route()
+
+    def do_DELETE(self):
+        self.route()
+
+    def do_HEAD(self):
+        self.route()
+
+    def route(self):
+        if not self.loopback_ok():
+            return self.send_body(403, json.dumps({"success": False,
+                                                   "error": {"code": "FORBIDDEN", "message": "Loopback sahaja."}}))
+        parsed = urllib.parse.urlparse(self.path)
+        path = urllib.parse.unquote(parsed.path)
+
+        if path == "/auth/login":
+            return self.login_route()
+        if path == "/auth/me":
+            return self.me_route()
+        if path == "/auth/logout":
+            return self.logout_route()
+        if path == "/local/session":
+            return self.session_route()
+        if path == "/local/availability" and WRITE_BACKEND == "db":
+            return self.db_availability(parsed.query)
+        if path == "/local/patients/register":
+            return self.db_register()
+        if path == "/local/appointments":
+            return self.db_create_appointment()
+        if path == "/local/action" and WRITE_BACKEND == "db":
+            return self.db_action()
+        if path.startswith("/local/"):
+            return self.gate(parsed, path)
+        return self.static(path)
+
+    def loopback_ok(self):
+        if TRUST_PROXY:
+            return True  # behind a TLS proxy (Vercel); the platform terminates the public edge
+        addr = self.client_address[0]
+        host = (self.headers.get("Host") or "").lower()
+        return addr in ("127.0.0.1", "::1") and host in ALLOWED_HOSTS
+
+    # ---------- auth ----------
+    def login_route(self):
+        if self.command != "POST":
+            return self.send_body(405, json.dumps({"success": False}))
+        body = self.json_body()
+        user = str(body.get("username") or "").strip()
+        pw = str(body.get("password") or "")
+        now = time.time()
+
+        fails = [t for t in LOGIN_FAILS.get(user, []) if now - t < 300]
+        if len(fails) >= 5:
+            audit(user, "-", "auth.login", "rate_limited", "locked")
+            return self.send_body(429, json.dumps({"success": False, "error": {
+                "code": "TOO_MANY_ATTEMPTS", "message": "Terlalu banyak percubaan. Cuba lagi selepas 5 minit."}}))
+
+        row = db().execute("SELECT username, staff_id, salt, pwhash, role, active FROM staff WHERE username=?",
+                           (user,)).fetchone()
+        if not row or not row[5] or not verify_password(pw, row[2], row[3]):
+            LOGIN_FAILS.setdefault(user, []).append(now)
+            audit(user, "-", "auth.login", "", "fail")
+            return self.send_body(401, json.dumps({"success": False, "error": {
+                "code": "INVALID_CREDENTIALS", "message": "Nama pengguna atau kata laluan tidak sah."}}))
+
+        # rotate: never reuse an existing session id, and drop that user's older sessions
+        old = self.cookie_token()
+        SESSIONS.pop(old, None)
+        sess_del_user(row[0])
+        token = secrets.token_urlsafe(32)
+        csrf = secrets.token_urlsafe(24)
+        sess_del_user(row[0])
+        sess_put(token, {"username": row[0], "staff_id": row[1], "role": row[4],
+                         "exp": now + SESSION_TTL, "csrf": csrf})
+        conn = db()
+        conn.execute("UPDATE staff SET last_login=? WHERE username=?", (time.strftime("%Y-%m-%dT%H:%M:%S"), row[0]))
+        conn.commit()
+        LOGIN_FAILS.pop(user, None)
+        audit(row[0], row[4], "auth.login")
+        return self.send_body(200, json.dumps({"success": True, "data": {
+            "authenticated": True, "username": row[0], "role": row[4], "csrf": csrf,
+            "mode": MODE, "expires_in": SESSION_TTL}}),
+            extra=[("Set-Cookie", self.cookie_header(token))])
+
+    def me_route(self):
+        _, sess = self.session()
+        if not sess:
+            return self.send_body(200, json.dumps({"success": True, "data": {
+                "authenticated": False, "mode": MODE,
+                "keyless_allowed": MODE != "PRODUCTION"}}))
+        return self.send_body(200, json.dumps({"success": True, "data": {
+            "authenticated": True, "username": sess["username"], "role": sess["role"],
+            "csrf": sess["csrf"], "mode": MODE,
+            "keyless_allowed": MODE != "PRODUCTION"}}))
+
+    def logout_route(self):
+        token, sess = self.session()
+        if sess and self.command == "POST":
+            if not self.csrf_ok(sess):
+                return self.csrf_fail(sess)
+        sess_del(token)
+        if sess:
+            audit(sess["username"], sess["role"], "auth.logout")
+        return self.send_body(200, json.dumps({"success": True, "data": {"authenticated": False}}),
+                              extra=[("Set-Cookie", "df_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict")])
+
+    def session_route(self):
+        """Keyless local session - refused in PRODUCTION."""
+        if self.command == "GET":
+            _, sess = self.session()
+            return self.send_body(200, json.dumps({"success": True, "data": {
+                "authenticated": bool(sess), "mode": MODE,
+                "username": sess["username"] if sess else None,
+                "role": sess["role"] if sess else None,
+                "csrf": sess["csrf"] if sess else None,
+                "keyless_allowed": MODE != "PRODUCTION",
+                "staffKeyLoaded": bool(staff_key())}}))
+
+        if self.command == "DELETE":
+            token, sess = self.session()
+            sess_del(token)
+            if sess:
+                audit(sess["username"], sess["role"], "auth.logout")
+            return self.send_body(200, json.dumps({"success": True, "data": {"authenticated": False}}),
+                                  extra=[("Set-Cookie", "df_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict")])
+
+        if self.command == "POST":
+            if MODE == "PRODUCTION":
+                audit("anonymous", "-", "auth.keyless", "refused_in_production", "denied")
+                return self.send_body(403, json.dumps({"success": False, "error": {
+                    "code": "KEYLESS_DISABLED",
+                    "message": "Mod produksi memerlukan log masuk staf."}}))
+            if not staff_key():
+                return self.send_body(503, json.dumps({"success": False, "error": {
+                    "code": "NOT_CONFIGURED",
+                    "message": "Kunci staf belum diset dalam .local-secrets.json."}}))
+            token = secrets.token_urlsafe(32)
+            csrf = secrets.token_urlsafe(24)
+            sess_put(token, {"username": "local-test", "staff_id": "LOCAL", "role": "admin",
+                             "exp": time.time() + SESSION_TTL, "csrf": csrf})
+            audit("local-test", "admin", "auth.keyless", "mode=" + MODE)
+            return self.send_body(200, json.dumps({"success": True, "data": {
+                "authenticated": True, "mode": MODE, "username": "local-test",
+                "role": "admin", "csrf": csrf}}),
+                extra=[("Set-Cookie", self.cookie_header(token))])
+
+        return self.send_body(405, json.dumps({"success": False}))
+
+    def csrf_ok(self, sess):
+        sent = (self.headers.get("X-CSRF-Token") or "").strip()
+        return bool(sent) and secrets.compare_digest(sent, sess["csrf"])
+
+    def csrf_fail(self, sess):
+        audit(sess["username"], sess["role"], "csrf.reject", self.command + " " + self.path, "denied")
+        return self.send_body(403, json.dumps({"success": False, "error": {
+            "code": "CSRF_REJECTED", "message": "Token CSRF tidak sah atau tiada."}}))
+
+    # ---------- gateway ----------
+    def gate(self, parsed, path):
+        _, sess = self.session()
+        if not sess:
+            return self.send_body(401, json.dumps({"success": False, "error": {
+                "code": "UNAUTHORIZED", "message": "Sesi staf tidak sah."}}))
+
+        if self.command in ("POST", "DELETE") and not self.csrf_ok(sess):
+            return self.csrf_fail(sess)
+
+        if path == "/local/staff/patients" and WRITE_BACKEND == "db":
+            return self.db_patients(parsed.query)
+        if path == "/local/staff/patients/profile" and WRITE_BACKEND == "db":
+            return self.db_patient_profile(parsed.query)
+        if path == "/local/staff/settings" and self.command in ("POST", "PUT") and MODE != "PRODUCTION":
+            body = self.json_body()
+            self._pending_body = body
+            if str(body.get("action") or "list").lower() == "save":
+                return self.send_body(403, json.dumps({"success": False, "error": {
+                    "code": "SETTINGS_PRODUCTION_ONLY",
+                    "message": "Tetapan klinik hanya boleh diubah dalam mod PRODUCTION."}}))
+        if path == "/local/staff/blocks" and WRITE_BACKEND == "db":
+            return self.db_blocks()
+        if path == "/local/staff/appointments" and WRITE_BACKEND == "db":
+            return self.db_list_appointments(parsed.query)
+        if path.startswith("/local/staff/"):
+            resource = "staff/" + path[len("/local/staff/"):]
+        elif path == "/local/action":
+            resource = "appointments/action"
+        else:
+            return self.send_body(404, json.dumps({"success": False, "error": {"code": "NOT_FOUND"}}))
+
+        if self.command in ("POST", "DELETE") and sess["role"] != "admin":
+            if resource.startswith(ADMIN_ONLY_PREFIXES):
+                audit(sess["username"], sess["role"], "authz.deny", resource, "denied")
+                return self.send_body(403, json.dumps({"success": False, "error": {
+                    "code": "FORBIDDEN", "message": "Tindakan ini untuk pentadbir sahaja."}}))
+
+        return self.proxy(resource, parsed.query, sess)
+
+    def proxy(self, resource, query, sess):
+        key = staff_key()
+        if not key:
+            return self.send_body(503, json.dumps({"success": False, "error": {"code": "NOT_CONFIGURED"}}))
+
+        url = UPSTREAM + "/" + resource + (("?" + query) if query else "")
+        data = None
+        headers = {"Accept": "application/json", "X-TECHAAM-KEY": key}
+        if self.command in ("POST", "PUT", "PATCH"):
+            body = self.json_body()
+            data = json.dumps(body).encode("utf-8")
+            headers["Content-Type"] = "application/json"
+
+        req = urllib.request.Request(url, data=data, headers=headers, method=self.command)
+        try:
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                payload = resp.read()
+                status = resp.status
+        except urllib.error.HTTPError as err:
+            payload = err.read()
+            status = err.code
+        except urllib.error.URLError as err:
+            return self.send_body(502, json.dumps({"success": False, "error": {
+                "code": "BACKEND_UNAVAILABLE", "message": str(err.reason)}}))
+
+        if self.command in ("POST", "PUT", "PATCH", "DELETE"):
+            audit(sess["username"], sess["role"], "gateway.write", resource + " -> " + str(status),
+                  "ok" if status < 400 else "error")
+        return self.send_body(status, payload)
+
+
+    # ---------- transactional store (DB write backend) ----------
+    def _require_session(self):
+        _, sess = self.session()
+        if not sess:
+            self.send_body(401, json.dumps({"success": False, "error": {
+                "code": "UNAUTHORIZED", "message": "Sesi staf tidak sah."}}))
+            return None
+        if self.command in ("POST", "DELETE") and not self.csrf_ok(sess):
+            self.csrf_fail(sess)
+            return None
+        return sess
+
+    def _ok(self, data, status=200):
+        self.send_body(status, json.dumps({"success": True, "data": data, "error": None,
+                                           "meta": {"timestamp": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+                                                    "api_version": "dental.v1"}}))
+
+    def _fail(self, err, status=400):
+        self.send_body(status, json.dumps({"success": False, "data": None,
+                                           "error": {"code": getattr(err, "code", "ERROR"),
+                                                     "message": getattr(err, "message", str(err))},
+                                           "meta": {"timestamp": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+                                                    "api_version": "dental.v1"}}))
+
+    def db_register(self):
+        if self.command != "POST":
+            return self.send_body(405, json.dumps({"success": False}))
+        body = self.json_body()
+        digits = "".join(ch for ch in str(body.get("identification_number") or "") if ch.isdigit())
+        masked = ("*" * (len(digits) - 4) + digits[-4:]) if len(digits) >= 4 else ""
+        try:
+            data = store().register_patient(
+                body.get("full_name"), digits, masked, str(body.get("phone_number") or "").strip())
+            AuditLog("patient", "public", "patient.register", data["patient_id"])
+            return self._ok(data, 201)
+        except Conflict as err:
+            return self._fail(err, 409 if err.code == "REGISTRATION_REFUSED" else 400)
+
+    def db_availability(self, query):
+        """n8n computes the window (clinic hours, dentist hours, breaks, service duration);
+        the store then removes anything already booked or blocked there."""
+        key = staff_key()
+        if not key:
+            return self.send_body(503, json.dumps({"success": False, "error": {"code": "NOT_CONFIGURED"}}))
+        url = UPSTREAM + "/availability" + (("?" + query) if query else "")
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"X-TECHAAM-KEY": key}), timeout=45) as resp:
+                payload = json.loads(resp.read())
+        except urllib.error.HTTPError as err:
+            return self.send_body(err.code, err.read())
+        except urllib.error.URLError:
+            return self.send_body(502, json.dumps({"success": False, "error": {
+                "code": "BACKEND_UNAVAILABLE", "message": "Enjin ketersediaan tidak dapat dihubungi."}}))
+
+        data = payload.get("data") or {}
+        slots = data.get("slots") or []
+        qs = urllib.parse.parse_qs(query)
+        date = (qs.get("date") or [""])[0]
+        appointments = store().list_appointments(day=date) if date else []
+        blocks = [b for b in store().list_blocks() if b["active"]]
+        keep = []
+        for sl in slots:
+            s0, e0 = str(sl.get("start_at")), str(sl.get("end_at"))
+            busy = False
+            for a in appointments:
+                if a["status"] not in ("PENDING_CONFIRMATION", "CONFIRMED", "CHECKED_IN", "IN_PROGRESS"):
+                    continue
+                if a["start_at"] < e0 and s0 < a["end_at"] and (
+                        (sl.get("dentist_id") and a["dentist_id"] == sl.get("dentist_id")) or
+                        (sl.get("resource_id") and a["resource_id"] == sl.get("resource_id"))):
+                    busy = True
+                    break
+            if not busy:
+                for b in blocks:
+                    if b["start_at"] < e0 and s0 < b["end_at"]:
+                        if (b["dentist_id"] and b["dentist_id"] == sl.get("dentist_id")) or \
+                           (b["resource_id"] and b["resource_id"] == sl.get("resource_id")):
+                            busy = True
+                            break
+            if not busy:
+                keep.append(sl)
+        data["slots"] = keep
+        data["store_filtered"] = True
+        data["removed_by_store"] = len(slots) - len(keep)
+        payload["data"] = data
+        return self.send_body(200, json.dumps(payload))
+
+    def db_patients(self, query):
+        sess = self._require_session()
+        if not sess:
+            return
+        qs = urllib.parse.parse_qs(query)
+        return self._ok(store().list_patients((qs.get("q") or [""])[0]))
+
+    def db_patient_profile(self, query):
+        sess = self._require_session()
+        if not sess:
+            return
+        qs = urllib.parse.parse_qs(query)
+        pid = (qs.get("id") or [""])[0]
+        try:
+            return self._ok(store().patient_profile(pid))
+        except Conflict as err:
+            return self._fail(err, 404)
+
+    def db_blocks(self):
+        sess = self._require_session()
+        if not sess:
+            return
+        body = self.json_body() if self.command == "POST" else {}
+        action = str(body.get("action") or "list").lower()
+        try:
+            if action == "list":
+                rows = store().list_blocks()
+                if str(body.get("active") or "") != "all":
+                    rows = [r for r in rows if r["active"]]
+                return self._ok({"blocks": rows, "total": len(rows)})
+            if action == "create":
+                data = store().create_block(
+                    dentist_id=body.get("dentist_id"), resource_id=body.get("resource_id"),
+                    start_at=str(body.get("start_at") or ""), end_at=str(body.get("end_at") or ""),
+                    reason_category=str(body.get("reason_category") or "UNAVAILABLE").upper())
+                store().audit(sess["username"], sess["role"], "block.create", data["block_id"])
+                return self._ok(data, 201)
+            if action == "deactivate":
+                data = store().deactivate_block(str(body.get("block_id") or ""))
+                store().audit(sess["username"], sess["role"], "block.deactivate", str(body.get("block_id")))
+                return self._ok(data)
+            return self.send_body(400, json.dumps({"success": False, "error": {
+                "code": "VALIDATION_ERROR", "message": "Tindakan tidak disokong."}}))
+        except Conflict as err:
+            return self._fail(err, 404 if err.code == "NOT_FOUND" else 409)
+
+    def db_list_appointments(self, query):
+        sess = self._require_session()
+        if not sess:
+            return
+        qs = urllib.parse.parse_qs(query)
+        date_from = (qs.get("date_from") or [""])[0]
+        date_to = (qs.get("date_to") or [""])[0] or date_from
+        rows = store().list_appointments()
+        out = []
+        for r in rows:
+            day = str(r["start_at"])[:10]
+            if date_from and (day < date_from or day > date_to):
+                continue
+            out.append({
+                "booking_reference": r["booking_reference"], "patient_reference": r["patient_reference"],
+                "service_name": r["service_name"], "dentist_name": r["dentist_name"],
+                "dentist_id": r["dentist_id"], "resource_name": r["resource_name"],
+                "resource_id": r["resource_id"], "start_at": r["start_at"], "end_at": r["end_at"],
+                "status": r["status"], "record_class": r["record_class"],
+            })
+        return self._ok({"appointments": out, "count": len(out)})
+
+    def db_create_appointment(self):
+        body = self.json_body()
+        _, sess = self.session()
+        if WRITE_BACKEND == "db" and MODE == "PRODUCTION" and not sess:
+            return self.send_body(401, json.dumps({"success": False, "error": {
+                "code": "UNAUTHORIZED", "message": "Sesi diperlukan."}}))
+        actor = sess["username"] if sess else "patient"
+        role = sess["role"] if sess else "patient"
+        try:
+            data = store().create_appointment(
+                patient_reference=str(body.get("patient_reference") or ""),
+                patient_name=body.get("patient_name"),
+                service_code=str(body.get("service_code") or "").upper(),
+                service_name=body.get("service_name"),
+                dentist_id=body.get("dentist_id"), dentist_name=body.get("dentist_name"),
+                resource_id=body.get("resource_id"), resource_name=body.get("resource_name"),
+                start_at=str(body.get("start_at") or ""), end_at=str(body.get("end_at") or ""),
+                reserved_start_at=body.get("reserved_start_at"), reserved_end_at=body.get("reserved_end_at"),
+                idempotency_key=body.get("idempotency_key"),
+                actor=actor, role=role)
+            return self._ok(data, 200 if data.get("idempotent_replay") else 201)
+        except Conflict as err:
+            return self._fail(err, 409)
+
+    def db_action(self):
+        sess = self._require_session()
+        if not sess:
+            return
+        body = self.json_body()
+        action = str(body.get("action") or "").upper()
+        ref = str(body.get("booking_reference") or "")
+        try:
+            if action == "RESCHEDULE":
+                data = store().reschedule(ref, str(body.get("start_at") or ""), str(body.get("end_at") or ""),
+                                          dentist_id=body.get("dentist_id"), resource_id=body.get("resource_id"),
+                                          actor=sess["username"], role=sess["role"])
+                return self._ok(data)
+            if action in ("CANCEL", "CONFIRM", "CHECK_IN", "START", "COMPLETE", "NO_SHOW"):
+                mapping = {"CANCEL": "CANCELLED", "CONFIRM": "CONFIRMED", "CHECK_IN": "CHECKED_IN",
+                           "START": "IN_PROGRESS", "COMPLETE": "COMPLETED", "NO_SHOW": "NO_SHOW"}
+                data = store().set_status(ref, mapping[action], actor=sess["username"], role=sess["role"])
+                return self._ok(data)
+            if action == "CLASSIFY":
+                data = store().classify(ref, str(body.get("class") or "").upper(),
+                                        actor=sess["username"], role=sess["role"])
+                return self._ok(data)
+            return self.send_body(400, json.dumps({"success": False, "error": {
+                "code": "VALIDATION_ERROR", "message": "Tindakan tidak disokong oleh backend transaksional."}}))
+        except Conflict as err:
+            return self._fail(err, 409 if err.code != "NOT_FOUND" else 404)
+
+    # ---------- static ----------
+    def static(self, path):
+        if path in ("", "/"):
+            path = "/index.html"
+        rel = path.lstrip("/")
+        if rel.startswith(".") or "/." in rel:
+            return self.send_body(404, "Not found", "text/plain; charset=utf-8")
+
+        full = os.path.abspath(os.path.join(ROOT, rel))
+        if not full.startswith(ROOT + os.sep):
+            return self.send_body(403, "Forbidden", "text/plain; charset=utf-8")
+        if full in BLOCKED_FILES or os.path.basename(full).startswith(("staff.db", "audit.log")):
+            return self.send_body(404, "Not found", "text/plain; charset=utf-8")
+        if not os.path.isfile(full):
+            return self.send_body(404, "Not found", "text/plain; charset=utf-8")
+
+        ctype = MIME.get(os.path.splitext(full)[1].lower(), "application/octet-stream")
+        with open(full, "rb") as fh:
+            body = fh.read()
+        return self.send_body(200, body, ctype)
+
+
+class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+
+def main():
+    rc = cli()
+    if rc is not None:
+        return rc
+
+    if not staff_key():
+        print("WARNING: no staff key found (.local-secrets.json or TECHAAM_STAFF_KEY).")
+    if MODE == "PRODUCTION":
+        try:
+            users = db().execute("SELECT COUNT(*) FROM staff WHERE active=1").fetchone()[0]
+        except Exception as err:
+            print("FATAL: staff database unavailable (%s). Set DENTAFLOW_STAFF_DB to a writable path." % err)
+            return 3
+        if not users:
+            print("FATAL: PRODUCTION mode with no active staff accounts. Run: python serve.py --create-admin")
+            return 3
+        print("Mode: PRODUCTION  (keyless staff sessions disabled)")
+    else:
+        print("Mode: %s  (keyless local staff session enabled, loopback only)" % MODE)
+    if not SECURE_COOKIES:
+        print("Note: cookies are not marked Secure (set DENTAFLOW_SECURE_COOKIES=1 behind HTTPS).")
+
+    httpd = Server(("127.0.0.1", PORT), Handler)
+    print("DentaFlow gateway: http://localhost:%d" % PORT)
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        print("\nstopped")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

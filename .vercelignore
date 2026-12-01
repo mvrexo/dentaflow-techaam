@@ -1,0 +1,14 @@
+techaam-dental-backups/
+docs/v10-operations/
+docs/v7-mobile-app/
+docs/v8-complete-system/
+docs/v9-patient-registration/
+*.db
+*.db-wal
+*.db-shm
+audit.log
+serve.log
+.local-secrets.json
+.env
+*.zip
+__pycache__/
