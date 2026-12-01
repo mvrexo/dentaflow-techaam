@@ -218,7 +218,13 @@
     fab();
     // the fab is created before the dictionary resolves, so label it once i18n is ready
     if (window.i18n) {
-      i18n.init().then(function () { syncFab(); hint(); }).catch(function () {});
+      i18n.init().then(function () {
+        syncFab();
+        var panel = document.getElementById("aiPanel");
+        if (panel) i18n.applyTranslations(panel);
+        chips();
+        hint();
+      }).catch(function () {});
     }
     document.addEventListener("dentaflow:localechange", function () {
       var panel = document.getElementById("aiPanel");

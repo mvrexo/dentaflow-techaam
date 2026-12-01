@@ -18,6 +18,7 @@
   var SUPPORTED = { "ms": "ms-MY", "ms-MY": "ms-MY", "en": "en", "en-MY": "en" };
   var REGION = { "ms-MY": "ms-MY", "en": "en-MY" };   // Malaysian conventions in both
   var TIME_ZONE = "Asia/Kuala_Lumpur";
+  var DICT_VERSION = "20261201a";   // bump when locales change, so no browser keeps an old copy
   var CURRENCY = "MYR";
 
   var dict = {};
@@ -110,7 +111,7 @@
   function load(loc) {
     if (dict[loc]) return Promise.resolve(dict[loc]);
     var url = basePath() + "locales/" + loc + ".json";
-    return fetch(url, { cache: "force-cache" })
+    return fetch(url + "?v=" + DICT_VERSION, { cache: "no-cache" })
       .then(function (r) {
         if (!r.ok) throw new Error("locale " + loc + " unavailable");
         return r.json();
