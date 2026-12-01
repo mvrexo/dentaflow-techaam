@@ -13,6 +13,19 @@
     staff: ["ai.suggest.summary", "ai.suggest.today", "ai.suggest.dentists", "ai.suggest.cancellations"]
   };
 
+  function convId() {
+    try {
+      var id = sessionStorage.getItem("dentaflow.aiConv");
+      if (!id) {
+        id = "c-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+        sessionStorage.setItem("dentaflow.aiConv", id);
+      }
+      return id;
+    } catch (e) {
+      return "c-" + Date.now().toString(36);
+    }
+  }
+
   function t(key, fallback) {
     return window.i18n ? i18n.t(key) : fallback;
   }
@@ -140,7 +153,11 @@
       method: "POST",
       credentials: "same-origin",
       headers: Object.assign({ "Content-Type": "application/json" }, csrf ? { "X-CSRF-Token": csrf } : {}),
-      body: JSON.stringify({ message: msg, locale: window.i18n ? i18n.getLocale() : "ms-MY" })
+      body: JSON.stringify({
+        message: msg,
+        locale: window.i18n ? i18n.getLocale() : "ms-MY",
+        conversation_id: convId()
+      })
     }).then(function (r) { return r.json().catch(function () { return {}; }); })
       .then(function (payload) {
         pending.remove();
@@ -156,6 +173,35 @@
           card.className = "ai-card";
           card.textContent = Object.keys(st).map(function (k) { return k.replace(/_/g, " ") + ": " + st[k]; }).join("  ·  ");
           el.appendChild(card);
+        }
+        // verified availability, straight from the availability API (never model text)
+        if (d.structured && d.structured.type === "slots" && d.structured.data) {
+          var av = d.structured.data;
+          var wrap = document.createElement("div");
+          wrap.className = "ai-slots";
+          (av.first || []).slice(0, 5).forEach(function (sl) {
+            var b = document.createElement("button");
+            b.type = "button";
+            b.className = "chip ai-slot";
+            b.textContent = sl.time + (sl.dentist_name ? " · " + sl.dentist_name : "");
+            b.addEventListener("click", function () {
+              location.href = "index.html#/booking/service";
+            });
+            wrap.appendChild(b);
+          });
+          if (wrap.children.length) {
+            var cap = document.createElement("p");
+            cap.className = "tiny muted ai-slot-cap";
+            cap.textContent = av.total + " " + (av.total === 1 ? "slot" : "slots") + " · " + av.date;
+            el.appendChild(cap);
+            el.appendChild(wrap);
+          }
+        }
+        if (d.notice) {
+          var nt = document.createElement("p");
+          nt.className = "tiny muted ai-slot-cap";
+          nt.textContent = d.notice;
+          el.appendChild(nt);
         }
       })
       .catch(function () {

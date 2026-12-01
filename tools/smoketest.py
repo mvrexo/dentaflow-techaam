@@ -114,6 +114,12 @@ def main():
         txt = (body.get("data") or {}).get("message") or ""
         check("ai: " + msg, st == 200 and bool(txt), txt[:44])
 
+    st, body, _ = call("/local/ai/chat", {"message": "What is scaling?", "locale": "en",
+                                          "conversation_id": "smoke-gen"})
+    d0 = body.get("data") or {}
+    check("ai free-form answer", st == 200 and bool(d0.get("message")) and d0.get("provider") in ("deepseek", "rules-fallback"),
+          d0.get("provider"))
+
     st, body, _ = call("/local/ai/chat", {"message": "IC saya 900101-10-5555", "locale": "ms-MY"})
     check("ai privacy filter", "900101-10-5555" not in json.dumps(body))
 

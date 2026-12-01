@@ -518,3 +518,7 @@ a.btn-block{display:flex;width:100%}
 .wa-note .tiny{display:block;margin-top:3px}
 .wa-ico{color:#25D366;flex:0 0 auto;margin-top:2px}
 .wa-ico svg{width:22px;height:22px}
+
+.ai-slot-cap{margin:4px 0 2px}
+.ai-slots{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.ai-slot{font-size:.78rem;padding:6px 10px;cursor:pointer}
