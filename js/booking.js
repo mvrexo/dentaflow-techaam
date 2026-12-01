@@ -2,6 +2,9 @@
 
 (() => {
   const TZ = "Asia/Kuala_Lumpur";
+  const tr = (key, fallback, params) => (window.i18n ? i18n.t(key, params) : fallback);
+  const reg = () => (window.i18n && i18n.getLocale() === "en" ? "en-MY" : "ms-MY");
+
   const $ = (id) => document.getElementById(id);
   const pad = (n) => String(n).padStart(2, "0");
 
@@ -47,6 +50,21 @@
   // exposed for the presentation-layer router (js/app.js) — same object, no copy
   window.TechaamBooking = { state };
 
+  // a language switch must re-render from state, never reset and never re-submit
+  function rerenderCurrent() {
+    var route = String(location.hash || "").replace(/^#\/?/, "");
+    try {
+      if (route === "booking/service") renderServices();
+      else if (route === "booking/dentist") renderDentists();
+      else if (route === "booking/datetime") { renderCalendar(); refreshAvailability(); }
+      else if (route === "booking/details") paintFormMessages();
+      else if (route === "booking/review") updateSummary();
+    } catch (e) { /* keep the screen usable even if a renderer fails */ }
+  }
+  window.TechaamBooking.rerender = rerenderCurrent;
+  document.addEventListener("dentaflow:localechange", rerenderCurrent);
+
+
   /* ---------------- header ---------------- */
   const todayLine = $("todayLine");
   if (todayLine) {
@@ -87,7 +105,7 @@
     const btn = $("confirmBtn");
     if (!btn) return;
     btn.disabled = busy;
-    btn.textContent = busy ? (label || "Memproses…") : "Sahkan temujanji";
+    btn.textContent = busy ? (label || tr("booking.processing", "Memproses…")) : tr("booking.confirmAppointment", "Sahkan temujanji");
   }
 
   /* ---------------- services ---------------- */
@@ -111,8 +129,8 @@
         '<span class="svc-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">' +
         (ICONS[s.service_code] || ICONS.DEFAULT) + "</svg></span>" +
         "<h3>" + s.service_name + "</h3>" +
-        '<div class="dur">' + s.duration_minutes + " minit · " + (s.category || "Umum") + "</div>" +
-        '<span class="pick">Pilih →</span>';
+        '<div class="dur">' + tr("bookingScreens.durationLine", s.duration_minutes + " minit · " + (s.category || "Umum"), { minutes: s.duration_minutes, category: s.category || tr("bookingScreens.general", "Umum") }) + "</div>" +
+        '<span class="pick">' + tr("bookingScreens.pick", "Pilih →") + '</span>';
       btn.addEventListener("click", () => selectService(s));
       wrap.appendChild(btn);
     });
@@ -135,7 +153,7 @@
     const any = document.createElement("button");
     any.type = "button";
     any.className = "dentist" + (state.dentistId === "" ? " is-selected" : "");
-    any.innerHTML = '<span class="face">◎</span><span class="who"><strong>Mana-mana</strong><span>Doktor tersedia</span></span>';
+    any.innerHTML = '<span class="face">◎</span><span class="who"><strong>' + tr("booking.anyDentist", "Mana-mana") + '</strong><span>' + tr("booking.availableDentists", "Doktor tersedia") + '</span></span>';
     any.addEventListener("click", () => { state.dentistId = ""; state.slot = null; renderDentists(); refreshAvailability(); });
     wrap.appendChild(any);
 
@@ -145,7 +163,7 @@
       btn.className = "dentist" + (state.dentistId === d.dentist_id ? " is-selected" : "");
       const initials = d.display_name.replace(/^Dr\.?\s*/, "").split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase();
       btn.innerHTML = '<span class="face">' + initials + '</span><span class="who"><strong>' + d.display_name +
-        "</strong><span>" + (d.title || "Doktor Pergigian") + "</span></span>";
+        "</strong><span>" + (d.title || tr("roles.dentist", "Doktor Pergigian")) + "</span></span>";
       btn.addEventListener("click", () => { state.dentistId = d.dentist_id; state.slot = null; renderDentists(); refreshAvailability(); });
       wrap.appendChild(btn);
     });
@@ -157,7 +175,7 @@
 
   function renderCalendar() {
     const { y, m } = state.month;
-    $("calMonth").textContent = new Intl.DateTimeFormat("ms-MY", { month: "long", year: "numeric" })
+    $("calMonth").textContent = new Intl.DateTimeFormat(reg(), { month: "long", year: "numeric" })
       .format(new Date(Date.UTC(y, m - 1, 1)));
 
     const grid = $("calGrid");
@@ -217,25 +235,25 @@
     const hint = $("slotHint");
 
     if (!state.service || !state.date) {
-      grid.innerHTML = '<p class="tiny muted" style="margin:0">Pilih servis dan tarikh dahulu.</p>';
+      grid.innerHTML = '<p class="tiny muted" style="margin:0">' + tr("booking.pickServiceFirst", "Pilih servis dan tarikh dahulu.") + '</p>';
       if (count) count.textContent = "—";
       updateSummary();
       return;
     }
 
-    if (hint) hint.textContent = state.service.service_name + " · " + (state.dentistId ? "doktor dipilih" : "mana-mana doktor");
-    grid.innerHTML = '<p class="tiny muted" style="margin:0">Menyemak ketersediaan…</p>';
+    if (hint) hint.textContent = state.service.service_name + " · " + (state.dentistId ? tr("booking.dentistChosen", "doktor dipilih") : tr("booking.anyDentistLower", "mana-mana doktor"));
+    grid.innerHTML = '<p class="tiny muted" style="margin:0">' + tr("booking.checking", "Menyemak ketersediaan…") + '</p>';
     if (count) count.textContent = "…";
 
     try {
       const res = await DentalAPI.availability(state.service.service_code, isoDate(state.date), state.dentistId);
       const data = res.data;
       if (!data.slots.length) {
-        grid.innerHTML = '<p class="tiny muted" style="margin:0">Tiada slot kosong pada tarikh ini. Cuba tarikh lain.</p>';
+        grid.innerHTML = '<p class="tiny muted" style="margin:0">' + tr("booking.noSlotsDay", "Tiada slot kosong pada tarikh ini. Cuba tarikh lain.") + '</p>';
         if (count) count.textContent = "0 slot";
         return;
       }
-      if (count) count.textContent = data.count + " slot kosong";
+      if (count) count.textContent = tr("booking.slotsFree", data.count + " slot kosong", { count: data.count });
       const tile = $("liveSlots");
       if (tile) tile.textContent = data.count;
       grid.innerHTML = "";
@@ -252,7 +270,7 @@
         grid.appendChild(b);
       });
     } catch (e) {
-      grid.innerHTML = '<p class="tiny muted" style="margin:0">Tidak dapat mengambil ketersediaan (' + e.code + ").</p>";
+      grid.innerHTML = '<p class="tiny muted" style="margin:0">' + tr("booking.availabilityError", "Tidak dapat mengambil ketersediaan (" + e.code + ").", { code: e.code }) + "</p>";
       if (count) count.textContent = "—";
     }
     updateSummary();
@@ -273,7 +291,7 @@
     $("sumDentist").textContent = shown ? shown.dentist_name : "—";
     $("sumDate").textContent = dateLabel(state.date);
     $("sumTime").textContent = shown ? slotLabel(shown.start_at) : "—";
-    $("sumDur").textContent = s ? s.duration_minutes + " minit" : "—";
+    $("sumDur").textContent = s ? tr("booking.minutes", s.duration_minutes + " minit", { count: s.duration_minutes }) : "—";
     $("sumChair").textContent = shown ? shown.resource_name : "—";
 
     const form = checkForm();
@@ -283,7 +301,7 @@
     if ($("sumIc")) $("sumIc").textContent = pat ? pat.ic_masked : (digits(state.form.identification_number).length === 12 ? "******-**-" + digits(state.form.identification_number).slice(-4) : "—");
     const btn = $("confirmBtn");
     btn.disabled = !ready || state.loading;
-    if (!state.loading) btn.textContent = "Sahkan temujanji";
+    if (!state.loading) btn.textContent = tr("booking.confirmAppointment", "Sahkan temujanji");
 
     if (state.error) {
       setNote(state.error, "error");
@@ -296,8 +314,8 @@
       window.dispatchEvent(new Event("booking:change"));
       return;
     }
-    if (!state.slot) setNote("Pilih slot masa untuk meneruskan.");
-    else if (!ready) setNote("Lengkapkan maklumat pesakit pada langkah sebelumnya.");
+    if (!state.slot) setNote(tr("booking.pickSlot", "Pilih slot masa untuk meneruskan."));
+    else if (!ready) setNote(tr("booking.completeDetails", "Lengkapkan maklumat pesakit pada langkah sebelumnya."));
     else setNote("Tekan butang untuk menyimpan temujanji ke pangkalan data.", "ok");
 
     window.dispatchEvent(new Event("booking:change"));
@@ -310,7 +328,7 @@
     if (!checkForm().ok) { setNote("Lengkapkan maklumat pesakit.", "error"); return; }
 
     state.loading = true;
-    setBusy(true, "Menyimpan…");
+    setBusy(true, tr("booking.saving", "Menyimpan…"));
     try {
       if (!state.patient) {
         const reg = await DentalAPI.registerPatient({
@@ -337,7 +355,7 @@
       window.dispatchEvent(new Event("booking:booked"));
     } catch (e) {
       if (e.code === "SLOT_TAKEN" || e.code === "CHAIR_UNAVAILABLE") {
-        state.error = "Slot itu baru sahaja diambil. Sila pilih masa lain.";
+        state.error = tr("booking.slotTaken", "Slot itu baru sahaja diambil. Sila pilih masa lain.");
         setNote(state.error, "error");
         await refreshAvailability();
         window.Nav && window.Nav.go("booking/datetime", { dir: "back" });
@@ -366,7 +384,7 @@
         '<div class="mini-row"><span>Doktor</span><strong>' + d.dentist_name + "</strong></div>" +
         '<div class="mini-row"><span>Kerusi</span><strong>' + d.resource_name + "</strong></div>" +
         '<div class="mini-row"><span>Masa</span><strong>' + slotLabel(d.start_at) + " – " + slotLabel(d.end_at) + "</strong></div>" +
-        '<div class="mini-row"><span>Tempoh</span><strong>' + d.duration_minutes + " minit</strong></div>" +
+        '<div class="mini-row"><span>' + tr("bookingScreens.duration", "Tempoh") + '</span><strong>' + tr("booking.minutes", d.duration_minutes + " minit", { count: d.duration_minutes }) + "</strong></div>" +
       "</div>";
   }
 
@@ -382,19 +400,19 @@
 
     if (nameMsg) {
       const touched = (raw.full_name || "").trim().length > 0;
-      nameMsg.textContent = !touched ? "" : (f.nameOk ? "" : "Masukkan nama penuh (sekurang-kurangnya 2 aksara).");
+      nameMsg.textContent = !touched ? "" : (f.nameOk ? "" : tr("validation.fullName", "Masukkan nama penuh (sekurang-kurangnya 2 aksara)."));
       nameMsg.className = "tiny field-msg" + (touched && !f.nameOk ? " is-error" : "");
     }
     if (icMsg) {
       const d = digits(raw.identification_number);
-      icMsg.textContent = d.length === 0 ? "Format: XXXXXX-XX-XXXX" :
-        (f.icOk ? "Format betul" : "Perlu 12 digit (XXXXXX-XX-XXXX).");
+      icMsg.textContent = d.length === 0 ? tr("validation.icFormatHint", "Format: XXXXXX-XX-XXXX") :
+        (f.icOk ? tr("validation.icOk", "Format betul") : tr("validation.icDigits", "Perlu 12 digit (XXXXXX-XX-XXXX)."));
       icMsg.className = "tiny field-msg" + (d.length > 0 && !f.icOk ? " is-error" : "");
     }
     if (phoneMsg) {
       const d = digits(raw.phone_number);
-      phoneMsg.textContent = d.length === 0 ? "Kod negara +60 digunakan secara automatik." :
-        (f.phoneOk ? "Akan disimpan sebagai " + f.phone : "Nombor tidak sah. Contoh: 012-345 6789.");
+      phoneMsg.textContent = d.length === 0 ? tr("validation.phoneHint", "Kod negara +60 digunakan secara automatik.") :
+        (f.phoneOk ? tr("validation.phoneSaved", "Akan disimpan sebagai " + f.phone, { phone: f.phone }) : tr("validation.phoneInvalid", "Nombor tidak sah. Contoh: 012-345 6789."));
       phoneMsg.className = "tiny field-msg" + (d.length > 0 && !f.phoneOk ? " is-error" : "");
     }
   }
@@ -430,7 +448,7 @@
       const sc = $("serviceCount");
       if (sc) sc.textContent = state.services.length + " servis aktif";
       const shortest = state.services.reduce((min, s) => Math.min(min, s.duration_minutes), 999);
-      if (isFinite(shortest)) $("liveShortest").innerHTML = shortest + "<small>minit</small>";
+      if (isFinite(shortest)) $("liveShortest").innerHTML = shortest + "<small>" + (window.i18n ? i18n.t("bookingScreens.shortestUnit") : "minit") + "</small>";
       renderServices();
       renderDentists();
 

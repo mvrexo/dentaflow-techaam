@@ -19,7 +19,9 @@
     "logout": "Log Keluar",
     "optional": "pilihan",
     "add": "Tambah",
-    "book": "Tempah"
+    "book": "Tempah",
+    "continue": "Teruskan",
+    "select": "Pilih"
   },
   "navigation": {
     "dashboard": "Utama",
@@ -85,7 +87,24 @@
     "fullName": "Nama Penuh",
     "ic": "No. Kad Pengenalan",
     "phone": "Nombor Telefon",
-    "confirmation": "Janji temu anda pada {date} bersama {dentist} telah disahkan."
+    "confirmation": "Janji temu anda pada {date} bersama {dentist} telah disahkan.",
+    "confirmAppointment": "Sahkan temujanji",
+    "processing": "Memproses…",
+    "saving": "Menyimpan…",
+    "pickSlot": "Pilih slot masa untuk meneruskan.",
+    "completeDetails": "Lengkapkan maklumat pesakit pada langkah sebelumnya.",
+    "slotTaken": "Slot itu baru sahaja diambil. Sila pilih masa lain.",
+    "anyDentist": "Mana-mana",
+    "availableDentists": "Doktor tersedia",
+    "dentistChosen": "doktor dipilih",
+    "anyDentistLower": "mana-mana doktor",
+    "pickServiceFirst": "Pilih servis dan tarikh dahulu.",
+    "checking": "Menyemak ketersediaan…",
+    "noSlotsDay": "Tiada slot kosong pada tarikh ini. Cuba tarikh lain.",
+    "slotsFree": "{count} slot kosong",
+    "availabilityError": "Tidak dapat mengambil ketersediaan ({code}).",
+    "minutes": "{count} minit",
+    "monthYear": "MMMM yyyy"
   },
   "statuses": {
     "CONFIRMED": "Disahkan",
@@ -100,7 +119,14 @@
     "required": "Medan ini diperlukan.",
     "invalidTime": "Format masa tidak sah.",
     "passwordLength": "Kata laluan mesti sekurang-kurangnya 12 aksara.",
-    "icFormat": "No. kad pengenalan mesti 12 digit."
+    "icFormat": "No. kad pengenalan mesti 12 digit.",
+    "fullName": "Masukkan nama penuh (sekurang-kurangnya 2 aksara).",
+    "icFormatHint": "Format: XXXXXX-XX-XXXX",
+    "icOk": "Format betul",
+    "icDigits": "Perlu 12 digit (XXXXXX-XX-XXXX).",
+    "phoneHint": "Kod negara +60 digunakan secara automatik.",
+    "phoneSaved": "Akan disimpan sebagai {phone}",
+    "phoneInvalid": "Nombor tidak sah. Contoh: 012-345 6789."
   },
   "errors": {
     "generic": "Ralat tidak dijangka. Sila cuba lagi.",
@@ -138,5 +164,22 @@
     "one": "Langkah 1/3",
     "two": "Langkah 2/3",
     "three": "Langkah 3/3"
+  },
+  "roles": {
+    "dentist": "Doktor Pergigian"
+  },
+  "bookingScreens": {
+    "svcTitle": "Pilih rawatan",
+    "denTitle": "Pilih doktor",
+    "dtTitle": "Tarikh & masa",
+    "detTitle": "Maklumat Pesakit",
+    "revTitle": "Semak tempahan",
+    "okTitle": "Tempahan berjaya",
+    "durationLine": "{minutes} minit · {category}",
+    "pick": "Pilih →",
+    "general": "Umum",
+    "duration": "Tempoh",
+    "minutesUnit": "minit",
+    "shortestUnit": "minit"
   }
 }

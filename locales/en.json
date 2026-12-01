@@ -19,7 +19,9 @@
     "logout": "Sign Out",
     "optional": "optional",
     "add": "Add",
-    "book": "Book"
+    "book": "Book",
+    "continue": "Continue",
+    "select": "Select"
   },
   "navigation": {
     "dashboard": "Home",
@@ -85,7 +87,24 @@
     "fullName": "Full Name",
     "ic": "Identification Number",
     "phone": "Phone Number",
-    "confirmation": "Your appointment on {date} with {dentist} has been confirmed."
+    "confirmation": "Your appointment on {date} with {dentist} has been confirmed.",
+    "confirmAppointment": "Confirm appointment",
+    "processing": "Processing…",
+    "saving": "Saving…",
+    "pickSlot": "Choose a time slot to continue.",
+    "completeDetails": "Complete the patient details in the previous step.",
+    "slotTaken": "That slot was just taken. Please pick another time.",
+    "anyDentist": "Any",
+    "availableDentists": "Available dentists",
+    "dentistChosen": "dentist selected",
+    "anyDentistLower": "any dentist",
+    "pickServiceFirst": "Choose a service and date first.",
+    "checking": "Checking availability…",
+    "noSlotsDay": "No free slots on this date. Try another date.",
+    "slotsFree": "{count} free slots",
+    "availabilityError": "Could not load availability ({code}).",
+    "minutes": "{count} minutes",
+    "monthYear": "MMMM yyyy"
   },
   "statuses": {
     "CONFIRMED": "Confirmed",
@@ -100,7 +119,14 @@
     "required": "This field is required.",
     "invalidTime": "Invalid time format.",
     "passwordLength": "Password must be at least 12 characters.",
-    "icFormat": "Identification number must be 12 digits."
+    "icFormat": "Identification number must be 12 digits.",
+    "fullName": "Enter the full name (at least 2 characters).",
+    "icFormatHint": "Format: XXXXXX-XX-XXXX",
+    "icOk": "Correct format",
+    "icDigits": "12 digits required (XXXXXX-XX-XXXX).",
+    "phoneHint": "The +60 country code is applied automatically.",
+    "phoneSaved": "Will be saved as {phone}",
+    "phoneInvalid": "Invalid number. Example: 012-345 6789."
   },
   "errors": {
     "generic": "Unexpected error. Please try again.",
@@ -138,5 +164,22 @@
     "one": "Step 1 of 3",
     "two": "Step 2 of 3",
     "three": "Step 3 of 3"
+  },
+  "roles": {
+    "dentist": "Dentist"
+  },
+  "bookingScreens": {
+    "svcTitle": "Choose treatment",
+    "denTitle": "Choose dentist",
+    "dtTitle": "Date & time",
+    "detTitle": "Patient Details",
+    "revTitle": "Review booking",
+    "okTitle": "Booking successful",
+    "durationLine": "{minutes} min · {category}",
+    "pick": "Select →",
+    "general": "General",
+    "duration": "Duration",
+    "minutesUnit": "min",
+    "shortestUnit": "min"
   }
 }

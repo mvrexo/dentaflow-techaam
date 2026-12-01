@@ -111,3 +111,23 @@ Verified in the browser: `ms-MY` → `en` changes nav, headings and status chips
 ## Key counts
 
 116 keys per locale, validator PASS, 44 keys referenced by markup.
+
+
+---
+
+# PATIENT BOOKING INCREMENT
+
+- All 7 booking screen titles translated (`bookingScreens.*`) + hooks in `index.html`.
+- ~23 dynamic strings in `js/booking.js` now go through `tr()` with a Malay fallback:
+  confirm button, processing/saving, slot notes, availability errors, slot counts, duration lines,
+  service/dentist card captions, form validation messages (name / IC / phone).
+- Calendar month header and `Intl` formatting follow the active locale (`ms-MY` / `en-MY`).
+- `window.TechaamBooking.rerender()` re-renders the current booking screen on a language switch;
+  the booking state object is never reset and no request is re-sent.
+
+Verified in the browser: service card `Konsultasi 20 minit · Umum Pilih →` becomes
+`Konsultasi 20 min · Umum Select →`; titles `Pilih rawatan` → `Choose treatment`;
+`Tarikh & masa` → `Date & time`; month header `Disember 2026` → `December 2026`;
+booking selection preserved and hash unchanged during the switch.
+
+Keys: 153 per locale. Remaining hard-coded strings: `js/staff-app.js` (~155), `js/app.js` (~20).
