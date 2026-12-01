@@ -24,6 +24,7 @@ Admin provisioning:
 """
 
 import getpass
+import base64
 import hashlib
 import http.server
 import json
@@ -80,6 +81,91 @@ MIME = {
 # --------------------------------------------------------------------------- #
 # storage helpers
 # --------------------------------------------------------------------------- #
+# ---------------- WhatsApp notifications ----------------
+WA_PROVIDER = os.environ.get("WHATSAPP_PROVIDER", "none").strip().lower()   # none|fonnte|meta|twilio
+WA_TOKEN = os.environ.get("WHATSAPP_TOKEN", "")
+WA_SENDER = os.environ.get("WHATSAPP_SENDER", "")          # fonnte device / meta phone-number-id / twilio from
+WA_SID = os.environ.get("WHATSAPP_ACCOUNT_SID", "")        # twilio only
+WA_DRY_RUN = os.environ.get("WHATSAPP_DRY_RUN", "1") not in ("0", "false", "False")
+WA_INTERVAL = int(os.environ.get("WHATSAPP_INTERVAL_SECONDS", "45"))
+INTERNAL_KEY = os.environ.get("DENTAFLOW_INTERNAL_KEY", "")
+
+
+def wa_number(raw):
+    """Malaysian numbers to E.164-ish digits: 013-668 3747 -> 60136683747."""
+    digits = "".join(ch for ch in str(raw or "") if ch.isdigit())
+    if not digits:
+        return ""
+    if digits.startswith("60"):
+        return digits
+    if digits.startswith("0"):
+        return "60" + digits[1:]
+    if digits.startswith("1"):
+        return "60" + digits
+    return digits
+
+
+def wa_message(appointment, clinic="Klinik Pergigian DentaFlow"):
+    try:
+        import datetime as _dt
+        start = _dt.datetime.strptime(str(appointment["start_at"])[:19], "%Y-%m-%dT%H:%M:%S") + _dt.timedelta(hours=8)
+        when = start.strftime("%a, %d %b %Y · %H:%M")
+    except Exception:
+        when = str(appointment.get("start_at"))
+    return (
+        "%s\n\nHai %s, tempahan anda telah disahkan.\n\n"
+        "Rujukan : %s\nPerkhidmatan : %s\nDoktor : %s\nMasa : %s\n\n"
+        "Sila datang 10 minit lebih awal. Untuk semak atau batalkan, buka aplikasi DentaFlow > Temujanji Saya.\n\n"
+        "Tempahan Mudah, Senyuman Indah."
+    ) % (clinic, appointment.get("patient_name") or "pesakit", appointment.get("booking_reference"),
+         appointment.get("service_name") or appointment.get("service_code"),
+         appointment.get("dentist_name") or "-", when)
+
+
+def wa_send(number, text):
+    """Returns (status, provider_id, error). Never invents success."""
+    if WA_DRY_RUN:
+        return "DRY_RUN", None, "dry-run: nothing sent (set WHATSAPP_DRY_RUN=0 with a provider configured)"
+    if WA_PROVIDER == "none" or not WA_TOKEN:
+        return "SKIPPED", None, "no WhatsApp provider configured (WHATSAPP_PROVIDER/WHATSAPP_TOKEN)"
+    try:
+        if WA_PROVIDER == "fonnte":
+            body = urllib.parse.urlencode({"target": number, "message": text}).encode()
+            req = urllib.request.Request("https://api.fonnte.com/send", data=body,
+                                         headers={"Authorization": WA_TOKEN}, method="POST")
+        elif WA_PROVIDER == "meta":
+            body = json.dumps({"messaging_product": "whatsapp", "to": number, "type": "text",
+                               "text": {"body": text}}).encode()
+            req = urllib.request.Request("https://graph.facebook.com/v20.0/%s/messages" % WA_SENDER, data=body,
+                                         headers={"Authorization": "Bearer " + WA_TOKEN,
+                                                  "Content-Type": "application/json"}, method="POST")
+        elif WA_PROVIDER == "twilio":
+            body = urllib.parse.urlencode({"From": "whatsapp:+" + WA_SENDER, "To": "whatsapp:+" + number,
+                                           "Body": text}).encode()
+            token = base64.b64encode(("%s:%s" % (WA_SID, WA_TOKEN)).encode()).decode()
+            req = urllib.request.Request("https://api.twilio.com/2010-04-01/Accounts/%s/Messages.json" % WA_SID,
+                                         data=body, headers={"Authorization": "Basic " + token}, method="POST")
+        else:
+            return "SKIPPED", None, "unknown provider: " + WA_PROVIDER
+        with urllib.request.urlopen(req, timeout=25) as r:
+            payload = json.loads(r.read() or b"{}")
+        pid = payload.get("id") or payload.get("message_id") or payload.get("sid")
+        return "SENT", pid, None
+    except Exception as exc:
+        return "FAILED", None, str(exc)[:300]
+
+
+def dispatch_notifications(limit=20):
+    """Push every PENDING row once; returns a per-row report."""
+    out = []
+    for row in store().pending_notifications(limit):
+        status, provider_id, error = wa_send(row["to_number"], row["body"])
+        store().notification_result(row["id"], status, error, provider_id)
+        out.append({"id": row["id"], "reference": row["booking_reference"], "to": row["to_number"],
+                    "status": status, "error": error})
+    return out
+
+
 def store():
     global _STORE
     if _STORE is None:
@@ -369,6 +455,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.my_appointments()
         if path == "/local/patient-logout":
             return self.patient_logout()
+        if path == "/local/notifications/dispatch":
+            return self.notifications_dispatch()
 
         # ---- transactional store routes (WRITE_BACKEND=db) ----
         if WRITE_BACKEND == "db":
@@ -392,6 +480,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.db_patients(parsed.query)
             if path == "/local/staff/blocks":
                 return self.db_blocks()
+            if path == "/local/staff/notifications":
+                return self.notifications_list()
 
         # ---- settings writes: production only ----
         if path == "/local/staff/settings" and cmd in ("POST", "PUT") and MODE != "PRODUCTION":
@@ -1088,6 +1178,23 @@ class Handler(http.server.BaseHTTPRequestHandler):
         fresh = secrets.token_hex(16)
         return fresh, "%s=%s; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly" % (self.OWNER_COOKIE, fresh)
 
+    def notifications_dispatch(self):
+        key = self.headers.get("X-DENTAFLOW-INTERNAL") or ""
+        _, sess = self.session()
+        if not sess and not (INTERNAL_KEY and key == INTERNAL_KEY):
+            return self.send_body(401, json.dumps({"success": False, "error": {
+                "code": "UNAUTHORIZED", "message": "Sesi staf atau kunci dalaman diperlukan."}}))
+        report = dispatch_notifications()
+        return self._ok({"dispatched": report, "provider": WA_PROVIDER, "dry_run": WA_DRY_RUN})
+
+    def notifications_list(self):
+        sess = self._require_session()
+        if not sess:
+            return
+        return self._ok({"notifications": store().list_notifications(),
+                         "provider": WA_PROVIDER, "dry_run": WA_DRY_RUN,
+                         "configured": bool(WA_TOKEN and WA_PROVIDER != "none")})
+
     def patient_logout(self):
         """Patient sign-out: forget the device key. Records stay; the list simply stops showing them."""
         cookie = "%s=; Path=/; Max-Age=0; SameSite=Lax; HttpOnly" % self.OWNER_COOKIE
@@ -1191,6 +1298,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 reserved_start_at=body.get("reserved_start_at"), reserved_end_at=body.get("reserved_end_at"),
                 idempotency_key=body.get("idempotency_key"),
                 actor=actor, role=role)
+            try:
+                phone = (patient_row or {}).get("phone_number") or body.get("phone_number")
+                if phone and not data.get("idempotent_replay"):
+                    store().enqueue_notification(
+                        data["booking_reference"], wa_number(phone), wa_message(data),
+                        data.get("patient_name"))
+            except Exception as exc:                              # notification must never fail a booking
+                print("notify enqueue failed:", exc)
             return self._ok(data, 200 if data.get("idempotent_replay") else 201, cookie=set_cookie)
         except Conflict as err:
             return self._fail(err, 409)
@@ -1254,6 +1369,20 @@ class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
     allow_reuse_address = True
 
 
+
+def _wa_loop():
+    """Local automation: push queued booking messages every WA_INTERVAL seconds."""
+    time.sleep(3)
+    while True:
+        try:
+            sent = dispatch_notifications()
+            if sent:
+                print("whatsapp dispatch:", [(x["reference"], x["status"]) for x in sent])
+        except Exception as exc:
+            print("whatsapp loop error:", exc)
+        time.sleep(max(10, WA_INTERVAL))
+
+
 def main():
     rc = cli()
     if rc is not None:
@@ -1279,6 +1408,8 @@ def main():
     httpd = Server(("127.0.0.1", PORT), Handler)
     print("DentaFlow gateway: http://localhost:%d" % PORT)
     try:
+        threading.Thread(target=_wa_loop, daemon=True).start()
+
         httpd.serve_forever()
     except KeyboardInterrupt:
         print("\nstopped")

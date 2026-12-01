@@ -159,6 +159,20 @@ class Store:
             if "owner_key" not in cols:                     # device-owned appointments (no ref/token needed)
                 conn.execute("ALTER TABLE appointments ADD COLUMN owner_key TEXT")
             conn.execute("CREATE INDEX IF NOT EXISTS ix_appointments_owner ON appointments(owner_key, start_at)")
+            conn.execute("""CREATE TABLE IF NOT EXISTS notifications (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                created_at TEXT NOT NULL,
+                channel TEXT NOT NULL DEFAULT 'whatsapp',
+                booking_reference TEXT NOT NULL,
+                patient_name TEXT,
+                to_number TEXT NOT NULL,
+                body TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'PENDING',
+                attempts INTEGER NOT NULL DEFAULT 0,
+                last_error TEXT,
+                provider_id TEXT,
+                sent_at TEXT)""")
+            conn.execute("CREATE INDEX IF NOT EXISTS ix_notifications_status ON notifications(status, id)")
             conn.commit()
         finally:
             conn.close()
@@ -516,6 +530,54 @@ class Store:
         finally:
             conn.close()
         return row[0] if row else None
+
+    # ---------- notification outbox (WhatsApp) ----------
+    def enqueue_notification(self, booking_reference, to_number, body, patient_name=None, channel="whatsapp"):
+        if not to_number:
+            return None
+        conn = self.connect()
+        try:
+            cur = conn.execute(
+                "INSERT INTO notifications (created_at, channel, booking_reference, patient_name, to_number, "
+                "body, status, attempts) VALUES (?,?,?,?,?,?,?,?)",
+                (self.now(), channel, booking_reference, patient_name, to_number, body, "PENDING", 0))
+            conn.commit()
+            return cur.lastrowid
+        finally:
+            conn.close()
+
+    def pending_notifications(self, limit=20):
+        conn = self.connect()
+        try:
+            rows = conn.execute(
+                "SELECT id, booking_reference, patient_name, to_number, body, attempts "
+                "FROM notifications WHERE status = 'PENDING' ORDER BY id LIMIT ?", (limit,)).fetchall()
+        finally:
+            conn.close()
+        keys = ("id", "booking_reference", "patient_name", "to_number", "body", "attempts")
+        return [dict(zip(keys, r)) for r in rows]
+
+    def notification_result(self, notification_id, status, error=None, provider_id=None):
+        conn = self.connect()
+        try:
+            conn.execute(
+                "UPDATE notifications SET status=?, attempts=attempts+1, last_error=?, provider_id=?, sent_at=? "
+                "WHERE id=?", (status, error, provider_id,
+                               self.now() if status in ("SENT", "DRY_RUN") else None, notification_id))
+            conn.commit()
+        finally:
+            conn.close()
+
+    def list_notifications(self, limit=50):
+        conn = self.connect()
+        try:
+            rows = conn.execute(
+                "SELECT id, created_at, booking_reference, to_number, status, attempts, last_error, sent_at "
+                "FROM notifications ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+        finally:
+            conn.close()
+        keys = ("id", "created_at", "booking_reference", "to_number", "status", "attempts", "last_error", "sent_at")
+        return [dict(zip(keys, r)) for r in rows]
 
     def list_appointments(self, day=None, patient_reference=None):
         conn = self.connect()

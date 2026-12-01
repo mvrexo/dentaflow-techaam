@@ -279,7 +279,7 @@
     try {
       await fetch("/local/patient-logout", { method: "POST", credentials: "same-origin" });
     } catch (e) { /* offline: still send the patient home */ }
-    // hard navigate: a reload would restore the previous hash and leave the patient on Settings
-    window.location.replace("index.html#/home");
+    // sign out returns to the access screen so the next person chooses staff or patient
+    window.location.replace("staff.html");
   });
 })();
