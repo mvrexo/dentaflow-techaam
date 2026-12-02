@@ -58,3 +58,9 @@ Deployment automatik (GitHub Actions / webhook) **tidak** diaktifkan tanpa kelul
 - Laluan direktori aplikasi di pelayan.
 - Pengurus perkhidmatan (systemd / pm2 / docker compose / lain).
 - Lokasi pangkalan data produksi dan jenisnya (SQLite atau PostgreSQL).
+
+## Skrip pengendalian (baharu)
+
+`deploy/update.sh <app-dir> <bundle.zip>` — backup, buka zip, mula semula, sahkan penanda versi, dan rollback automatik jika gagal.
+`deploy/rollback.sh <app-dir> <backup-dir>` — pulihkan pokok aplikasi + DB dan mula semula.
+Kedua-duanya mengesan systemd / pm2 / docker compose; mod manual dicetak jika tiada pengurus.
