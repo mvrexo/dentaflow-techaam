@@ -1,37 +1,60 @@
-# VERCEL + GITHUB DEPLOYMENT GUIDE (prepared, not executed)
+# DentaFlow — panduan deployment sebenar (kemas kini 2026-12-02 15:51)
 
-Written: 2026-12-01 10:36
+## Keadaan yang disahkan
 
-## Prepared files
-
-| File | Purpose |
+| Perkara | Nilai |
 |---|---|
-| `api/index.py` | Vercel Python entry point; subclasses `serve.Handler` |
-| `vercel.json` | rewrites `/local/*` and `/auth/*` to the function, 30s max duration |
-| `requirements.txt` | `psycopg[binary]==3.2.3` (only dependency) |
-| `.gitignore` / `.vercelignore` | exclude databases, secrets, logs, backups, screenshots |
-| `docs/migrations/postgres.sql` | schema with EXCLUDE constraints |
+| Laman hidup | https://dentaflow.bdctraining.cloud/ |
+| Pelayan hadapan | **nginx** (header `Server: nginx`, HSTS, X-Frame-Options: SAMEORIGIN) |
+| Aplikasi | gateway Python (`serve.py`) di belakang nginx — `/local/ai/status` dan `/local/session` menjawab 200 |
+| Statik | dihidangkan dari akar projek (`/js/ai.js`, `/js/app.js`, `/css/*` boleh dibaca) |
+| Fail sensitif | `.py`, `.db`, dokumen tidak dihidangkan (404) — konfigurasi statik betul |
+| Versi hidup | AI `provider: "rules"`, tiada `conversation_id`, tiada `IDENTIFICATION_IN_USE` → lebih lama daripada commit `f0a1e94` |
+| Versi setempat | `f0a1e94` (AI DeepSeek + routing semantik + audit privasi + pembaikan IC) |
+| Pangkalan data | tidak dapat ditentukan dari luar; andaikan SQLite di sebelah `serve.py` |
 
-## Steps (owner, in order)
+Dokumen ini **tidak** menganggap Vercel. Tiada konfigurasi Vercel digunakan untuk laman ini.
 
-1. Confirm the private repository destination (`dentaflow-techaam`). Nothing has been pushed.
-2. Authenticate GitHub locally (`gh auth login`), then `git remote add origin …` and `git push -u origin main`.
-3. Sign in to Vercel → **Add New Project** → import the repository.
-4. Framework preset: **Other**. Root directory: repository root (static files served as-is).
-5. Provision PostgreSQL (Vercel Postgres, Neon, Supabase or any managed instance).
-6. Apply `docs/migrations/postgres.sql` (needs `CREATE EXTENSION btree_gist`).
-7. Set the environment variables from `docs/ENVIRONMENT_CONFIGURATION.md` for Preview and Production.
-   Preview must use its own database and its own staff key.
-8. Create the first administrator: run the CLI once against the deployment environment
-   (`python serve.py --create-admin` or `--add-user --role admin`) with access to the staff database.
-9. Deploy a **preview**; verify login, booking, availability and isolation.
-10. Promote to production only after approval.
+## Bungkusan sedia untuk dimuat naik
 
-## Warnings
+`dist/DentaFlow_runtime_<cap>.zip` — 31 fail teras (HTML, CSS, JS, locale, `serve.py`, `db.py`,
+`api/index.py`, `tools/*`, migrasi PostgreSQL). Saiz ~0.12 MB; sha256 dicetak semasa pembinaan.
 
-- Connecting GitHub to Vercel enables automatic deployments on every push. Do not connect until the
-  preview database and secrets exist.
-- Vercel Functions are not long-running servers: sessions must stay in `DENTAFLOW_SESSION_STORE=db`, and
-  the gateway must not hold state in memory or on disk.
-- The n8n instance must be reachable over HTTPS from Vercel; a localhost n8n will not work.
-- Not tested on Vercel from this machine: no Vercel CLI, no account, no PostgreSQL server available.
+## Prosedur kemas kini (perlu akses pelayan)
+
+1. **Backup di pelayan, sebelum apa-apa**
+   `cd /path/to/dentaflow && tar czf ~/dentaflow-app-$(date +%F-%H%M).tar.gz .`
+   dan `cp dentalflow.db ~/dentalflow-db-$(date +%F-%H%M).db` jika SQLite.
+2. **Muat naik dan buka** bungkusan ke direktori aplikasi, kekalkan `.env` sedia ada:
+   `unzip -o DentaFlow_runtime_<cap>.zip -d /path/to/dentaflow` — jangan salin `dentalflow.db` dari mesin pembangun.
+3. **Migrasi automatik** semasa permulaan (`db.init()`): lajur `owner_key` ditambah jika tiada, jadual
+   `notifications` dicipta `IF NOT EXISTS`. Rekod sedia ada kekal; tiada pemadaman.
+4. **Mula semula perkhidmatan** mengikut pengurus yang digunakan (sahkan dahulu):
+   systemd `sudo systemctl restart dentaflow` · pm2 `pm2 restart dentaflow` ·
+   docker `docker compose up -d --build` · proses manual: bunuh PID lama, mula semula dengan env sama.
+5. **Sahkan**
+   `curl -s https://dentaflow.bdctraining.cloud/local/ai/status | grep provider` → mesti `deepseek`
+   `curl -s https://dentaflow.bdctraining.cloud/js/ai.js | grep -c conversation_id` → mesti > 0
+6. **Rollback**: hentikan perkhidmatan, pulihkan tar dan DB, mula semula, sahkan `/local/ai/status`
+   kembali kepada `provider: "rules"` (versi lama).
+
+## Kesan
+
+- Downtime: 10–30 saat (masa mula semula).
+- Pangkalan data: tiada perubahan merosakkan; hanya tambah lajur/jadual.
+- `.env` mesti dikekalkan (kata laluan staf, kunci n8n, `DENTAFLOW_LLM_URL`, `WHATSAPP_DRY_RUN`).
+- DeepSeek: pelayan perlu capaian keluar ke `n8n.demoappchat.com` (workflow `DENTAL_AI_01_LLM`).
+
+## Aliran kerja akan datang
+
+Hermes (setempat) → ujian tempatan → commit → kelulusan pemilik → push GitHub →
+muat naik/tarik ke pelayan → mula semula → sahkan laman hidup.
+
+Deployment automatik (GitHub Actions / webhook) **tidak** diaktifkan tanpa kelulusan bertulis.
+
+## Maklumat yang masih diperlukan daripada pemilik
+
+- Nama hos SSH, pengguna dan kunci (atau akses panel setara).
+- Laluan direktori aplikasi di pelayan.
+- Pengurus perkhidmatan (systemd / pm2 / docker compose / lain).
+- Lokasi pangkalan data produksi dan jenisnya (SQLite atau PostgreSQL).
